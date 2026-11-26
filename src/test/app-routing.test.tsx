@@ -28,7 +28,11 @@ describe("App routing", () => {
 
     for (const path of paths) {
       const matches = router.matchRoutes(path);
-      expect(matches.at(-1)?.routeId, `route for ${path}`).not.toBe(rootRouteId);
+      const routeId = matches.at(-1)?.routeId;
+      expect(routeId, `route for ${path}`).not.toBe(rootRouteId);
+      if (path === "/issues" || path === "/personnel") {
+        expect(routeId).toBe(path);
+      }
     }
   });
 });

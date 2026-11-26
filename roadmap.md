@@ -4,3 +4,4 @@
 - [x] Repair type/build errors and preserve functional demo state across navigation.
 - [x] Verify report submission, staff matching, assignment, work updates, resolution, and reporter feedback.
 - [x] Confirm unique page metadata, tests, and mobile/desktop preview behavior.
+- [x] Normalize index-page route IDs and verify the full route type map builds without errors.
