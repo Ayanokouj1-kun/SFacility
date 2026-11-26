@@ -10,33 +10,206 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as LocationsRouteImport } from './routes/locations'
+import { Route as MatchingRouteImport } from './routes/matching'
+import { Route as MyReportsRouteImport } from './routes/my-reports'
+import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as ReportRouteImport } from './routes/report'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as TasksRouteImport } from './routes/tasks'
+import { Route as UsersRouteImport } from './routes/users'
+import { Route as IssuesIndexRouteImport } from './routes/issues.index'
+import { Route as IssuesIssueIdRouteImport } from './routes/issues.$issueId'
+import { Route as PersonnelIndexRouteImport } from './routes/personnel.index'
+import { Route as PersonnelPersonIdRouteImport } from './routes/personnel.$personId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyticsRoute = AnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocationsRoute = LocationsRouteImport.update({
+  id: '/locations',
+  path: '/locations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MatchingRoute = MatchingRouteImport.update({
+  id: '/matching',
+  path: '/matching',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyReportsRoute = MyReportsRouteImport.update({
+  id: '/my-reports',
+  path: '/my-reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TasksRoute = TasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IssuesIndexRoute = IssuesIndexRouteImport.update({
+  id: '/issues/',
+  path: '/issues/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IssuesIssueIdRoute = IssuesIssueIdRouteImport.update({
+  id: '/issues/$issueId',
+  path: '/issues/$issueId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PersonnelIndexRoute = PersonnelIndexRouteImport.update({
+  id: '/personnel/',
+  path: '/personnel/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PersonnelPersonIdRoute = PersonnelPersonIdRouteImport.update({
+  id: '/personnel/$personId',
+  path: '/personnel/$personId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
+  '/locations': typeof LocationsRoute
+  '/matching': typeof MatchingRoute
+  '/my-reports': typeof MyReportsRoute
+  '/notifications': typeof NotificationsRoute
+  '/report': typeof ReportRoute
+  '/settings': typeof SettingsRoute
+  '/tasks': typeof TasksRoute
+  '/users': typeof UsersRoute
+  '/issues/$issueId': typeof IssuesIssueIdRoute
+  '/personnel/$personId': typeof PersonnelPersonIdRoute
+  '/issues/': typeof IssuesIndexRoute
+  '/personnel/': typeof PersonnelIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
+  '/locations': typeof LocationsRoute
+  '/matching': typeof MatchingRoute
+  '/my-reports': typeof MyReportsRoute
+  '/notifications': typeof NotificationsRoute
+  '/report': typeof ReportRoute
+  '/settings': typeof SettingsRoute
+  '/tasks': typeof TasksRoute
+  '/users': typeof UsersRoute
+  '/issues/$issueId': typeof IssuesIssueIdRoute
+  '/personnel/$personId': typeof PersonnelPersonIdRoute
+  '/issues': typeof IssuesIndexRoute
+  '/personnel': typeof PersonnelIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/analytics': typeof AnalyticsRoute
+  '/locations': typeof LocationsRoute
+  '/matching': typeof MatchingRoute
+  '/my-reports': typeof MyReportsRoute
+  '/notifications': typeof NotificationsRoute
+  '/report': typeof ReportRoute
+  '/settings': typeof SettingsRoute
+  '/tasks': typeof TasksRoute
+  '/users': typeof UsersRoute
+  '/issues/$issueId': typeof IssuesIssueIdRoute
+  '/personnel/$personId': typeof PersonnelPersonIdRoute
+  '/issues/': typeof IssuesIndexRoute
+  '/personnel/': typeof PersonnelIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/analytics'
+    | '/locations'
+    | '/matching'
+    | '/my-reports'
+    | '/notifications'
+    | '/report'
+    | '/settings'
+    | '/tasks'
+    | '/users'
+    | '/issues/$issueId'
+    | '/personnel/$personId'
+    | '/issues/'
+    | '/personnel/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/analytics'
+    | '/locations'
+    | '/matching'
+    | '/my-reports'
+    | '/notifications'
+    | '/report'
+    | '/settings'
+    | '/tasks'
+    | '/users'
+    | '/issues/$issueId'
+    | '/personnel/$personId'
+    | '/issues'
+    | '/personnel'
+  id:
+    | '__root__'
+    | '/'
+    | '/analytics'
+    | '/locations'
+    | '/matching'
+    | '/my-reports'
+    | '/notifications'
+    | '/report'
+    | '/settings'
+    | '/tasks'
+    | '/users'
+    | '/issues/$issueId'
+    | '/personnel/$personId'
+    | '/issues/'
+    | '/personnel/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnalyticsRoute: typeof AnalyticsRoute
+  LocationsRoute: typeof LocationsRoute
+  MatchingRoute: typeof MatchingRoute
+  MyReportsRoute: typeof MyReportsRoute
+  NotificationsRoute: typeof NotificationsRoute
+  ReportRoute: typeof ReportRoute
+  SettingsRoute: typeof SettingsRoute
+  TasksRoute: typeof TasksRoute
+  UsersRoute: typeof UsersRoute
+  IssuesIssueIdRoute: typeof IssuesIssueIdRoute
+  PersonnelPersonIdRoute: typeof PersonnelPersonIdRoute
+  IssuesIndexRoute: typeof IssuesIndexRoute
+  PersonnelIndexRoute: typeof PersonnelIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +221,115 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analytics': {
+      id: '/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/locations': {
+      id: '/locations'
+      path: '/locations'
+      fullPath: '/locations'
+      preLoaderRoute: typeof LocationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/matching': {
+      id: '/matching'
+      path: '/matching'
+      fullPath: '/matching'
+      preLoaderRoute: typeof MatchingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-reports': {
+      id: '/my-reports'
+      path: '/my-reports'
+      fullPath: '/my-reports'
+      preLoaderRoute: typeof MyReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tasks': {
+      id: '/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof TasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/issues/': {
+      id: '/issues/'
+      path: '/issues'
+      fullPath: '/issues/'
+      preLoaderRoute: typeof IssuesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/issues/$issueId': {
+      id: '/issues/$issueId'
+      path: '/issues/$issueId'
+      fullPath: '/issues/$issueId'
+      preLoaderRoute: typeof IssuesIssueIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/personnel/': {
+      id: '/personnel/'
+      path: '/personnel'
+      fullPath: '/personnel/'
+      preLoaderRoute: typeof PersonnelIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/personnel/$personId': {
+      id: '/personnel/$personId'
+      path: '/personnel/$personId'
+      fullPath: '/personnel/$personId'
+      preLoaderRoute: typeof PersonnelPersonIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnalyticsRoute: AnalyticsRoute,
+  LocationsRoute: LocationsRoute,
+  MatchingRoute: MatchingRoute,
+  MyReportsRoute: MyReportsRoute,
+  NotificationsRoute: NotificationsRoute,
+  ReportRoute: ReportRoute,
+  SettingsRoute: SettingsRoute,
+  TasksRoute: TasksRoute,
+  UsersRoute: UsersRoute,
+  IssuesIssueIdRoute: IssuesIssueIdRoute,
+  PersonnelPersonIdRoute: PersonnelPersonIdRoute,
+  IssuesIndexRoute: IssuesIndexRoute,
+  PersonnelIndexRoute: PersonnelIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

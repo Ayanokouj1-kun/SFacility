@@ -1,5 +1,6 @@
 # FacilityCare roadmap
 
-- [ ] Add seeded domain data, persistent browser state, and deterministic matching.
-- [ ] Build role-based workspace navigation and functional issue/personnel/admin/reporting screens.
-- [ ] Add route metadata, responsive design tokens, and run tests plus browser-flow validation.
+- [ ] Fix the placeholder home screen and register every role-specific page.
+- [ ] Repair type/build errors and preserve functional demo state across navigation.
+- [ ] Verify report submission, staff matching, assignment, work updates, resolution, and reporter feedback.
+- [ ] Confirm unique page metadata, tests, and mobile/desktop preview behavior.

@@ -355,6 +355,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
 
           {reporterCanRate && <Card className="rounded-lg border-border p-5 shadow-none">
             <SectionHeading title="Rate this resolution" detail="Your feedback helps improve campus services." />
+            {report.feedback && <div className="mb-3 rounded-md bg-status-resolved/40 px-3 py-2 text-sm text-status-resolved-foreground"><span className="font-semibold">Your feedback: {report.feedback.rating}/5</span>{report.feedback.comment && <p className="mt-1 text-xs text-foreground">{report.feedback.comment}</p>}</div>}
             <div className="flex gap-1" role="radiogroup" aria-label="Resolution rating">{[1, 2, 3, 4, 5].map((value) => <Button key={value} type="button" variant="ghost" size="icon" aria-label={`${value} star${value > 1 ? "s" : ""}`} aria-pressed={rating === value} onClick={() => setRating(value)}><Star className={`h-5 w-5 ${value <= rating ? "fill-status-pending-foreground text-status-pending-foreground" : "text-muted-foreground"}`} /></Button>)}</div>
             <Textarea className="mt-3" rows={3} value={feedbackText} onChange={(event) => setFeedbackText(event.target.value)} placeholder="Optional comments" />
             <Button className="mt-3 w-full" disabled={rating < 1} onClick={() => addFeedback(report.id, rating, feedbackText.trim())}>{report.feedback ? "Update feedback" : "Submit feedback"}</Button>
