@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## FacilityCare feature structure
+- Keep the browser-only FacilityCare domain model and deterministic personnel matching under `src/lib`, shared demo state in a React context under `src/context`, reusable workspace chrome under `src/components`, and navigable screens in TanStack file routes; this keeps the prototype replaceable and prevents route-specific duplication.
