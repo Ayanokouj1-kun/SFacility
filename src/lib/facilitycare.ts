@@ -13,7 +13,14 @@ export const issueCategories = [
 
 export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
 export const issueStatuses = ["Pending", "Assigned", "In Progress", "Resolved", "Rejected"] as const;
-export const roles = ["admin", "maintenance", "student", "staff"] as const;
+export const roles = [
+  "sys_admin",
+  "admin",
+  "maintenance",
+  "reporter",
+  "student",
+  "staff",
+] as const;
 export const availabilityValues = ["Available", "Busy", "Unavailable"] as const;
 
 export type IssueCategory = (typeof issueCategories)[number];
@@ -43,6 +50,45 @@ export interface Feedback {
   at: string;
 }
 
+export interface AssignmentMeta {
+  score: number;
+  method: "recommended" | "auto" | "manual";
+  reasons: string[];
+  assignedAt: string;
+}
+
+export interface MatchingWeights {
+  expertise: number;
+  availability: number;
+  workload: number;
+  location: number;
+  trackRecord: number;
+}
+
+export const defaultMatchingWeights: MatchingWeights = {
+  expertise: 35,
+  availability: 25,
+  workload: 20,
+  location: 10,
+  trackRecord: 10,
+};
+
+export const SLA_TARGET_HOURS: Record<Priority, number> = {
+  Urgent: 24,
+  High: 48,
+  Medium: 72,
+  Low: 168,
+};
+
+export interface SlaInfo {
+  targetHours: number;
+  elapsedHours: number;
+  remainingHours: number;
+  progressPercent: number;
+  status: "On Track" | "Due Soon" | "Overdue" | "Met" | "Closed Late" | "Closed";
+  label: string;
+}
+
 export interface IssueReport {
   id: string;
   title: string;
@@ -57,6 +103,7 @@ export interface IssueReport {
   reporterRole: "student" | "staff";
   submittedAt: string;
   assignedPersonnelId: string | null;
+  assignmentMeta?: AssignmentMeta | null;
   image: string | null;
   timeline: TimelineEvent[];
   progressNotes: ProgressNote[];
@@ -80,11 +127,15 @@ export interface Personnel {
 
 export interface DemoUser {
   id: string;
+  username?: string;
+  password?: string;
   name: string;
   email: string;
   role: Role;
   active: boolean;
   personnelId: string | null;
+  /** Base-64 data URL of the user's profile photo (stored locally for demo) */
+  avatarUrl?: string | null;
 }
 
 export interface SchoolLocation {
@@ -93,6 +144,17 @@ export interface SchoolLocation {
   floor: string;
   room: string;
   label: string;
+  facilityType?: string;
+}
+
+export function inferFacilityType(location: Pick<SchoolLocation, "building" | "room" | "facilityType">): string {
+  if (location.facilityType) return location.facilityType;
+  const text = `${location.building} ${location.room}`.toLowerCase();
+  if (text.includes("lab")) return "Laboratory";
+  if (text.includes("canteen") || text.includes("wash")) return "Dining & Sanitation";
+  if (text.includes("comfort") || text.includes("restroom")) return "Restroom";
+  if (text.includes("room")) return "Classroom";
+  return "Campus Facility";
 }
 
 export interface DemoNotification {
@@ -105,20 +167,36 @@ export interface DemoNotification {
   kind: "New report" | "Assignment" | "Progress" | "Resolved" | "Status";
 }
 
+export type SystemLogCategory = "Auth" | "Report" | "Assignment" | "Status" | "System";
+
+export interface SystemLogEntry {
+  id: string;
+  at: string;
+  actor: string;
+  actorRole: Role;
+  action: string;
+  target: string;
+  details: string;
+  category: SystemLogCategory;
+}
+
 export interface FacilityState {
   role: Role;
-  currentUserId: string;
+  currentUserId: string | null;
+  isAuthenticated: boolean;
   reports: IssueReport[];
   personnel: Personnel[];
   users: DemoUser[];
   locations: SchoolLocation[];
   notifications: DemoNotification[];
+  systemLogs: SystemLogEntry[];
   settings: {
     schoolName: string;
     campus: string;
     emailNotifications: boolean;
     urgentAlerts: boolean;
     enabledCategories: IssueCategory[];
+    matchingWeights?: MatchingWeights;
   };
 }
 
@@ -221,18 +299,23 @@ export const demoPersonnel: Personnel[] = [
   },
 ];
 
-const initialTimeline = (status: IssueStatus, submittedAt: string): TimelineEvent[] => {
+const offsetIso = (baseIso: string, hoursOffset: number): string => {
+  const base = new Date(baseIso).getTime();
+  return new Date((Number.isNaN(base) ? Date.now() : base) + hoursOffset * 3600000).toISOString();
+};
+
+const initialTimeline = (status: IssueStatus, submittedAt: string, resolvedAt: string | null): TimelineEvent[] => {
   const events: TimelineEvent[] = [
     { status: "Pending", at: submittedAt, note: "Issue report submitted for review.", actor: "System" },
   ];
   if (status !== "Pending") {
-    events.push({ status: "Assigned", at: "2026-11-20T09:30:00.000Z", note: "Maintenance team assigned to this report.", actor: "FacilityCare Admin" });
+    events.push({ status: "Assigned", at: offsetIso(submittedAt, 2), note: "Maintenance personnel matched and assigned to this report.", actor: "FacilityCare Admin" });
   }
   if (status === "In Progress" || status === "Resolved") {
-    events.push({ status: "In Progress", at: "2026-11-21T08:15:00.000Z", note: "Work has started on site.", actor: "Maintenance team" });
+    events.push({ status: "In Progress", at: offsetIso(submittedAt, 6), note: "Work acknowledged and started on site.", actor: "Maintenance team" });
   }
   if (status === "Resolved") {
-    events.push({ status: "Resolved", at: "2026-11-22T14:45:00.000Z", note: "Repair completed and verified.", actor: "Maintenance team" });
+    events.push({ status: "Resolved", at: resolvedAt ?? offsetIso(submittedAt, 32), note: "Repair completed and verified.", actor: "Maintenance team" });
   }
   return events;
 };
@@ -242,7 +325,15 @@ const createReport = (
 ): IssueReport => ({
   ...report,
   image: null,
-  timeline: initialTimeline(report.status, report.submittedAt),
+  assignmentMeta: report.assignedPersonnelId
+    ? {
+        score: report.id === "FC-2026-007" ? 91 : report.id === "FC-2026-006" ? 89 : report.id === "FC-2026-005" ? 86 : report.id === "FC-2026-003" ? 93 : 82,
+        method: "recommended",
+        reasons: ["Matched specialization and campus zone"],
+        assignedAt: offsetIso(report.submittedAt, 2),
+      }
+    : null,
+  timeline: initialTimeline(report.status, report.submittedAt, report.resolvedAt),
   progressNotes: [],
   feedback: null,
 });
@@ -387,12 +478,13 @@ export const demoReports: IssueReport[] = [
 ];
 
 export const demoUsers: DemoUser[] = [
-  { id: "USR-001", name: "Facility Administrator", email: "admin@facilitycare.edu", role: "admin", active: true, personnelId: null },
-  { id: "USR-002", name: "Juan Dela Cruz", email: "juan.delacruz@facilitycare.edu", role: "maintenance", active: true, personnelId: "PER-001" },
-  { id: "USR-003", name: "Alejandra Cruz", email: "alejandra.cruz@student.edu", role: "student", active: true, personnelId: null },
-  { id: "USR-004", name: "Maria Santos", email: "maria.santos@facilitycare.edu", role: "staff", active: true, personnelId: null },
-  { id: "USR-005", name: "Pedro Santos", email: "pedro.santos@facilitycare.edu", role: "maintenance", active: true, personnelId: "PER-002" },
-  { id: "USR-006", name: "Ana Villanueva", email: "ana.villanueva@facilitycare.edu", role: "maintenance", active: true, personnelId: "PER-004" },
+  { id: "USR-000", username: "sysadmin", password: "sysadmin", name: "System Administrator", email: "sysadmin@smartfacility.edu", role: "sys_admin", active: true, personnelId: null },
+  { id: "USR-001", username: "admin", password: "admin", name: "Facility Administrator", email: "admin@smartfacility.edu", role: "admin", active: true, personnelId: null },
+  { id: "USR-002", username: "juan.delacruz", password: "juan.delacruz", name: "Juan Dela Cruz", email: "juan.delacruz@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-001" },
+  { id: "USR-003", username: "alejandra.cruz", password: "alejandra.cruz", name: "Alejandra Cruz", email: "alejandra.cruz@smartfacility.edu", role: "reporter", active: true, personnelId: null },
+  { id: "USR-004", username: "maria.santos", password: "maria.santos", name: "Maria Santos", email: "maria.santos@smartfacility.edu", role: "reporter", active: true, personnelId: null },
+  { id: "USR-005", username: "pedro.santos", password: "pedro.santos", name: "Pedro Santos", email: "pedro.santos@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-002" },
+  { id: "USR-006", username: "ana.villanueva", password: "ana.villanueva", name: "Ana Villanueva", email: "ana.villanueva@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-004" },
 ];
 
 export const demoLocations: SchoolLocation[] = [
@@ -412,22 +504,112 @@ export const demoNotifications: DemoNotification[] = [
   { id: "NTF-003", title: "Issue resolved", description: "Broken classroom chair · Building A, Room 102", at: "2026-11-24T14:45:00.000Z", read: true, reportId: "FC-2026-006", kind: "Resolved" },
 ];
 
+export const demoSystemLogs: SystemLogEntry[] = [
+  { id: "LOG-001", at: "2026-11-26T08:45:00.000Z", actor: "Alejandra Cruz", actorRole: "reporter", action: "Report Submitted", target: "FC-2026-008", details: "Broken electrical outlet (Urgent) in Building A, Room 204", category: "Report" },
+  { id: "LOG-002", at: "2026-11-25T11:15:00.000Z", actor: "Facility Administrator", actorRole: "admin", action: "Personnel Matched", target: "FC-2026-007", details: "Assigned Ana Villanueva (91% match score) via recommended matching", category: "Assignment" },
+  { id: "LOG-003", at: "2026-11-25T11:00:00.000Z", actor: "Alejandra Cruz", actorRole: "reporter", action: "Feedback Submitted", target: "FC-2026-006", details: "Rated resolution 5/5 stars", category: "Report" },
+  { id: "LOG-004", at: "2026-11-25T10:30:00.000Z", actor: "Ramon Garcia", actorRole: "maintenance", action: "Status Updated", target: "FC-2026-006", details: "Marked issue as Resolved", category: "Status" },
+  { id: "LOG-005", at: "2026-11-24T16:45:00.000Z", actor: "Facility Administrator", actorRole: "admin", action: "Personnel Matched", target: "FC-2026-006", details: "Assigned Ramon Garcia (89% match score) via recommended matching", category: "Assignment" },
+  { id: "LOG-006", at: "2026-11-18T17:40:00.000Z", actor: "Juan Dela Cruz", actorRole: "maintenance", action: "Status Updated", target: "FC-2026-002", details: "Acknowledged assignment and moved to In Progress", category: "Status" },
+  { id: "LOG-007", at: "2026-11-17T08:00:00.000Z", actor: "System Administrator", actorRole: "sys_admin", action: "Settings Configured", target: "Matching Engine", details: "Initialized 5-factor matching weights (35/25/20/10/10)", category: "System" },
+];
+
 export function makeDemoState(): FacilityState {
   return {
     role: "admin",
-    currentUserId: "USR-001",
+    currentUserId: null,
+    isAuthenticated: false,
     reports: demoReports,
     personnel: demoPersonnel,
     users: demoUsers,
     locations: demoLocations,
     notifications: demoNotifications,
+    systemLogs: demoSystemLogs,
     settings: {
       schoolName: "Northfield Learning Academy",
       campus: "Main campus",
       emailNotifications: true,
       urgentAlerts: true,
       enabledCategories: [...issueCategories],
+      matchingWeights: { ...defaultMatchingWeights },
     },
+  };
+}
+
+export function formatDurationHours(hours: number): string {
+  const abs = Math.abs(hours);
+  if (abs < 1) return `${Math.max(1, Math.round(abs * 60))}m`;
+  if (abs < 24) return `${Math.round(abs)}h`;
+  const days = Math.floor(abs / 24);
+  const rem = Math.round(abs % 24);
+  return rem > 0 ? `${days}d ${rem}h` : `${days}d`;
+}
+
+export function getSlaInfo(report: IssueReport, nowMs = Date.now()): SlaInfo {
+  const targetHours = SLA_TARGET_HOURS[report.priority];
+  const startMs = new Date(report.submittedAt).getTime();
+  const safeStart = Number.isNaN(startMs) ? nowMs : startMs;
+
+  if (report.status === "Rejected") {
+    return {
+      targetHours,
+      elapsedHours: 0,
+      remainingHours: 0,
+      progressPercent: 100,
+      status: "Closed",
+      label: "Closed (Rejected)",
+    };
+  }
+
+  if (report.status === "Resolved") {
+    const endMs = report.resolvedAt ? new Date(report.resolvedAt).getTime() : nowMs;
+    const elapsedHours = Math.max(0.1, (endMs - safeStart) / 3600000);
+    const met = elapsedHours <= targetHours;
+    return {
+      targetHours,
+      elapsedHours,
+      remainingHours: targetHours - elapsedHours,
+      progressPercent: Math.min(100, Math.round((elapsedHours / targetHours) * 100)),
+      status: met ? "Met" : "Closed Late",
+      label: met
+        ? `Met SLA (${formatDurationHours(elapsedHours)} / ${formatDurationHours(targetHours)})`
+        : `Resolved +${formatDurationHours(elapsedHours - targetHours)} past SLA`,
+    };
+  }
+
+  const elapsedHours = Math.max(0, (nowMs - safeStart) / 3600000);
+  const remainingHours = targetHours - elapsedHours;
+  const progressPercent = Math.min(100, Math.round((elapsedHours / targetHours) * 100));
+
+  if (remainingHours < 0) {
+    return {
+      targetHours,
+      elapsedHours,
+      remainingHours,
+      progressPercent: 100,
+      status: "Overdue",
+      label: `Overdue by ${formatDurationHours(Math.abs(remainingHours))}`,
+    };
+  }
+
+  if (remainingHours <= targetHours * 0.25) {
+    return {
+      targetHours,
+      elapsedHours,
+      remainingHours,
+      progressPercent,
+      status: "Due Soon",
+      label: `${formatDurationHours(remainingHours)} left in SLA`,
+    };
+  }
+
+  return {
+    targetHours,
+    elapsedHours,
+    remainingHours,
+    progressPercent,
+    status: "On Track",
+    label: `${formatDurationHours(remainingHours)} left (${formatDurationHours(targetHours)} SLA)`,
   };
 }
 

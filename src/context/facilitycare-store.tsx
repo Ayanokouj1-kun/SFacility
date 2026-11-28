@@ -3,8 +3,10 @@ import { toast } from "sonner";
 
 import {
   currentUser,
+  defaultMatchingWeights,
   demoUsers,
   makeDemoState,
+  type AssignmentMeta,
   type Availability,
   type DemoNotification,
   type DemoUser,
@@ -14,18 +16,30 @@ import {
   type Personnel,
   type Role,
   type SchoolLocation,
+  type SystemLogCategory,
+  type SystemLogEntry,
 } from "@/lib/facilitycare";
+import { getPersonnelMatches, planBatchAutoMatches } from "@/lib/matching";
 
 const STORAGE_KEY = "facilitycare-demo-v1";
+const THEME_STORAGE_KEY = "smartfacility-theme";
 
 interface FacilityActions {
   state: FacilityState;
   ready: boolean;
+  theme: "light" | "dark";
+  toggleTheme: () => void;
   setRole: (role: Role) => void;
-  addReport: (draft: Omit<IssueReport, "id" | "status" | "submittedAt" | "assignedPersonnelId" | "timeline" | "progressNotes" | "image" | "resolution" | "resolvedAt" | "feedback"> & { image?: string | null }) => IssueReport;
+  loginAsUser: (userId: string) => void;
+  logout: () => void;
+  resetDemoState: () => void;
+  updateAvatar: (userId: string, avatarUrl: string | null) => void;
+  addReport: (draft: Omit<IssueReport, "id" | "status" | "submittedAt" | "assignedPersonnelId" | "assignmentMeta" | "timeline" | "progressNotes" | "image" | "resolution" | "resolvedAt" | "feedback"> & { image?: string | null }) => IssueReport;
   updateReport: (id: string, patch: Partial<IssueReport>) => void;
-  assignPersonnel: (reportId: string, personnelId: string) => void;
+  assignPersonnel: (reportId: string, personnelId: string, method?: AssignmentMeta["method"]) => void;
+  autoMatchAllPending: () => number;
   updateStatus: (reportId: string, status: IssueStatus, note?: string) => void;
+  reopenReport: (reportId: string, reason: string) => void;
   addProgressNote: (reportId: string, text: string, photo?: string) => void;
   deleteReport: (id: string) => void;
   addFeedback: (reportId: string, rating: number, comment: string) => void;
@@ -40,11 +54,69 @@ interface FacilityActions {
   addNotification: (notification: Omit<DemoNotification, "id" | "at" | "read">) => void;
 }
 
+function buildLog(
+  actor: string,
+  actorRole: Role,
+  action: string,
+  target: string,
+  details: string,
+  category: SystemLogCategory,
+  at = new Date().toISOString(),
+): SystemLogEntry {
+  return {
+    id: `LOG-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    at,
+    actor,
+    actorRole,
+    action,
+    target,
+    details,
+    category,
+  };
+}
+
 const FacilityContext = createContext<FacilityActions | null>(null);
 
 export function FacilityProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<FacilityState>(() => makeDemoState());
   const [ready, setReady] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setTheme(savedTheme);
+        document.documentElement.classList.toggle("dark", savedTheme === "dark");
+      }
+    } catch {
+      // Ignore storage access errors in restricted contexts.
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.classList.toggle("dark", next === "dark");
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage write errors.
+      }
+      return next;
+    });
+  }, []);
+
+  const resetDemoState = useCallback(() => {
+    const fresh = makeDemoState();
+    setState(fresh);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch {
+      // Ignore storage write errors.
+    }
+    toast.success("System data reloaded to baseline institutional records");
+  }, []);
 
   useEffect(() => {
     try {
@@ -52,9 +124,21 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
       if (raw) {
         const saved = JSON.parse(raw) as Partial<FacilityState>;
         const defaults = makeDemoState();
+        const savedUsersById = new Map((saved.users ?? []).map((u) => [u.id, u]));
+        const mergedSeedUsers = defaults.users.map((seedUser) => {
+          const savedUser = savedUsersById.get(seedUser.id);
+          return savedUser
+            ? { ...savedUser, ...seedUser, active: savedUser.active }
+            : seedUser;
+        });
+        const customUsers = (saved.users ?? []).filter(
+          (u) => !defaults.users.some((seedUser) => seedUser.id === u.id),
+        );
         const nextState: FacilityState = {
           ...defaults,
           ...saved,
+          users: [...mergedSeedUsers, ...customUsers],
+          systemLogs: Array.isArray(saved.systemLogs) && saved.systemLogs.length > 0 ? saved.systemLogs : defaults.systemLogs,
           settings: { ...defaults.settings, ...saved.settings },
         };
         if (!nextState.users.some((user) => user.id === nextState.currentUserId)) {
@@ -64,7 +148,7 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
         setState(nextState);
       }
     } catch {
-      toast.error("Saved demo data could not be loaded. Using sample records instead.");
+      toast.error("Saved system state could not be loaded. Initializing fresh workspace.");
     } finally {
       setReady(true);
     }
@@ -77,8 +161,42 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
   const setRole = useCallback((role: Role) => {
     const demoUser = state.users.find((user) => user.role === role && user.active) ?? state.users[0];
     if (!demoUser) return;
-    setState((current) => ({ ...current, role, currentUserId: demoUser.id }));
+    setState((current) => ({ ...current, role, currentUserId: demoUser.id, isAuthenticated: true }));
   }, [state.users]);
+
+  const loginAsUser = useCallback((userId: string) => {
+    const targetUser = state.users.find((user) => user.id === userId && user.active);
+    if (!targetUser) {
+      toast.error("Account is inactive or not found");
+      return;
+    }
+    setState((current) => ({
+      ...current,
+      role: targetUser.role,
+      currentUserId: targetUser.id,
+      isAuthenticated: true,
+      systemLogs: [
+        buildLog(targetUser.name, targetUser.role, "User Sign In", targetUser.username ?? targetUser.email, `Authenticated into SmartFacility workspace`, "Auth"),
+        ...current.systemLogs,
+      ],
+    }));
+    toast.success(`Signed in as ${targetUser.name}`);
+  }, [state.users]);
+
+  const logout = useCallback(() => {
+    setState((current) => {
+      const actor = currentUser(current);
+      return {
+        ...current,
+        isAuthenticated: false,
+        systemLogs: [
+          buildLog(actor.name, current.role, "User Sign Out", actor.username ?? actor.email, "Signed out of active session", "Auth"),
+          ...current.systemLogs,
+        ],
+      };
+    });
+    toast.info("Signed out of SmartFacility");
+  }, []);
 
   const addReport = useCallback<FacilityActions["addReport"]>((draft) => {
     const idNumber = state.reports.reduce((maximum, report) => {
@@ -91,6 +209,7 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
       status: "Pending",
       submittedAt: new Date().toISOString(),
       assignedPersonnelId: null,
+      assignmentMeta: null,
       image: draft.image ?? null,
       timeline: [{ status: "Pending", at: new Date().toISOString(), note: "Issue report submitted for review.", actor: currentUser(state).name }],
       progressNotes: [],
@@ -98,14 +217,21 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
       resolvedAt: null,
       feedback: null,
     };
-    setState((current) => ({
-      ...current,
-      reports: [report, ...current.reports],
-      notifications: [
-        { id: `NTF-${Date.now()}`, title: "New facility issue reported", description: `${report.title} · ${report.building}, ${report.location}`, at: report.submittedAt, read: false, reportId: report.id, kind: "New report" },
-        ...current.notifications,
-      ],
-    }));
+    setState((current) => {
+      const actor = currentUser(current);
+      return {
+        ...current,
+        reports: [report, ...current.reports],
+        notifications: [
+          { id: `NTF-${Date.now()}`, title: "New facility issue reported", description: `${report.title} · ${report.building}, ${report.location}`, at: report.submittedAt, read: false, reportId: report.id, kind: "New report" },
+          ...current.notifications,
+        ],
+        systemLogs: [
+          buildLog(actor.name, current.role, "Report Submitted", report.id, `${report.title} (${report.priority}) at ${report.building}, ${report.location}`, "Report", report.submittedAt),
+          ...current.systemLogs,
+        ],
+      };
+    });
     return report;
   }, [state]);
 
@@ -113,22 +239,91 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, reports: current.reports.map((report) => report.id === id ? { ...report, ...patch } : report) }));
   }, []);
 
-  const assignPersonnel = useCallback((reportId: string, personnelId: string) => {
+  const assignPersonnel = useCallback((reportId: string, personnelId: string, method: AssignmentMeta["method"] = "recommended") => {
     const person = state.personnel.find((member) => member.id === personnelId);
-    if (!person) return;
+    const targetReport = state.reports.find((report) => report.id === reportId);
+    if (!person || !targetReport) return;
     const at = new Date().toISOString();
+    const weights = state.settings.matchingWeights ?? defaultMatchingWeights;
+    const matchInfo = getPersonnelMatches(targetReport, state.personnel, state.reports, weights).find(
+      (item) => item.personnel.id === personnelId,
+    );
+    const score = matchInfo?.breakdown.total ?? 0;
+    const reasons = matchInfo?.reasons ?? [];
+    const methodLabel = method === "auto" ? "auto-matched" : method === "manual" ? "manually assigned" : "matched";
+    setState((current) => {
+      const actor = currentUser(current);
+      return {
+        ...current,
+        reports: current.reports.map((report) => report.id === reportId ? {
+          ...report,
+          assignedPersonnelId: personnelId,
+          assignmentMeta: { score, method, reasons, assignedAt: at },
+          status: "Assigned",
+          timeline: [...report.timeline, {
+            status: "Assigned",
+            at,
+            note: `${person.name} ${methodLabel} (${score}% match score).`,
+            actor: actor.name,
+          }],
+        } : report),
+        notifications: [{ id: `NTF-${Date.now()}`, title: "Personnel assigned", description: `${person.name} was assigned to ${reportId} (${score}% match).`, at, read: false, reportId, kind: "Assignment" }, ...current.notifications],
+        systemLogs: [
+          buildLog(actor.name, current.role, "Personnel Assigned", reportId, `Assigned ${person.name} (${score}% match, ${method})`, "Assignment", at),
+          ...current.systemLogs,
+        ],
+      };
+    });
+    toast.success(`${person.name} assigned (${score}% match)`);
+  }, [state.personnel, state.reports, state.settings.matchingWeights]);
+
+  const autoMatchAllPending = useCallback(() => {
+    const weights = state.settings.matchingWeights ?? defaultMatchingWeights;
+    const plan = planBatchAutoMatches(state.reports, state.personnel, weights);
+    if (plan.length === 0) {
+      toast.info("No eligible personnel available for unassigned pending reports.");
+      return 0;
+    }
+    const at = new Date().toISOString();
+    const actor = currentUser(state).name;
+    const byReportId = new Map(plan.map((item) => [item.reportId, item]));
     setState((current) => ({
       ...current,
-      reports: current.reports.map((report) => report.id === reportId ? {
-        ...report,
-        assignedPersonnelId: personnelId,
-        status: "Assigned",
-        timeline: [...report.timeline, { status: "Assigned", at, note: `Assigned to ${person.name}.`, actor: currentUser(current).name }],
-      } : report),
-      notifications: [{ id: `NTF-${Date.now()}`, title: "Personnel assigned", description: `${person.name} was assigned to ${reportId}.`, at, read: false, reportId, kind: "Assignment" }, ...current.notifications],
+      reports: current.reports.map((report) => {
+        const picked = byReportId.get(report.id);
+        if (!picked) return report;
+        return {
+          ...report,
+          assignedPersonnelId: picked.personnelId,
+          assignmentMeta: { score: picked.score, method: "auto", reasons: picked.reasons, assignedAt: at },
+          status: "Assigned",
+          timeline: [
+            ...report.timeline,
+            {
+              status: "Assigned",
+              at,
+              note: `${picked.personnelName} auto-matched (${picked.score}% match score).`,
+              actor,
+            },
+          ],
+        };
+      }),
+      notifications: [
+        ...plan.map((picked, index) => ({
+          id: `NTF-${Date.now()}-${index}`,
+          title: "Auto-match assignment",
+          description: `${picked.personnelName} auto-matched to ${picked.reportId} (${picked.score}% match).`,
+          at,
+          read: false,
+          reportId: picked.reportId,
+          kind: "Assignment" as const,
+        })),
+        ...current.notifications,
+      ],
     }));
-    toast.success(`${person.name} assigned`);
-  }, [state.personnel]);
+    toast.success(`Auto-matched ${plan.length} pending report${plan.length === 1 ? "" : "s"}`);
+    return plan.length;
+  }, [state]);
 
   const updateStatus = useCallback((reportId: string, status: IssueStatus, note = "Status updated.") => {
     const at = new Date().toISOString();
@@ -139,12 +334,33 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
       reports: current.reports.map((report) => report.id === reportId ? {
         ...report,
         status,
-        resolvedAt: status === "Resolved" ? at : report.resolvedAt,
+        resolvedAt: status === "Resolved" ? at : status === "Pending" ? null : report.resolvedAt,
         timeline: [...report.timeline, { status, at, note, actor }],
       } : report),
       notifications: [{ id: `NTF-${Date.now()}`, title: status === "Resolved" ? "Issue resolved" : "Report status changed", description: `${reportId} is now ${status.toLowerCase()}.`, at, read: false, reportId, kind }, ...current.notifications],
+      systemLogs: [
+        buildLog(actor, current.role, "Status Updated", reportId, `Changed status to ${status}: ${note}`, "Status", at),
+        ...current.systemLogs,
+      ],
     }));
     toast.success(`Report marked ${status.toLowerCase()}`);
+  }, [state]);
+
+  const reopenReport = useCallback((reportId: string, reason: string) => {
+    const at = new Date().toISOString();
+    const actor = currentUser(state).name;
+    const cleanReason = reason.trim() || "Reopened by reporter for follow-up inspection.";
+    setState((current) => ({
+      ...current,
+      reports: current.reports.map((report) => report.id === reportId ? {
+        ...report,
+        status: "Pending",
+        resolvedAt: null,
+        timeline: [...report.timeline, { status: "Pending", at, note: `Reopened: ${cleanReason}`, actor }],
+      } : report),
+      notifications: [{ id: `NTF-${Date.now()}`, title: "Report reopened", description: `${reportId} was reopened: ${cleanReason}`, at, read: false, reportId, kind: "Status" }, ...current.notifications],
+    }));
+    toast.success("Report reopened for follow-up");
   }, [state]);
 
   const addProgressNote = useCallback((reportId: string, text: string, photo?: string) => {
@@ -173,12 +389,20 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const savePersonnel = useCallback((personnel: Personnel) => {
-    setState((current) => ({
-      ...current,
-      personnel: current.personnel.some((member) => member.id === personnel.id)
-        ? current.personnel.map((member) => member.id === personnel.id ? personnel : member)
-        : [personnel, ...current.personnel],
-    }));
+    setState((current) => {
+      const actor = currentUser(current);
+      const exists = current.personnel.some((member) => member.id === personnel.id);
+      return {
+        ...current,
+        personnel: exists
+          ? current.personnel.map((member) => member.id === personnel.id ? personnel : member)
+          : [personnel, ...current.personnel],
+        systemLogs: [
+          buildLog(actor.name, current.role, exists ? "Personnel Updated" : "Personnel Added", personnel.id, `${personnel.name} (${personnel.specialization})`, "System"),
+          ...current.systemLogs,
+        ],
+      };
+    });
     toast.success("Personnel record saved");
   }, []);
 
@@ -187,31 +411,67 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveLocation = useCallback((location: SchoolLocation) => {
-    setState((current) => ({
-      ...current,
-      locations: current.locations.some((entry) => entry.id === location.id)
-        ? current.locations.map((entry) => entry.id === location.id ? location : entry)
-        : [location, ...current.locations],
-    }));
+    setState((current) => {
+      const actor = currentUser(current);
+      const exists = current.locations.some((entry) => entry.id === location.id);
+      return {
+        ...current,
+        locations: exists
+          ? current.locations.map((entry) => entry.id === location.id ? location : entry)
+          : [location, ...current.locations],
+        systemLogs: [
+          buildLog(actor.name, current.role, exists ? "Location Updated" : "Location Added", location.id, location.label, "System"),
+          ...current.systemLogs,
+        ],
+      };
+    });
     toast.success("Location saved");
   }, []);
 
   const deleteLocation = useCallback((id: string) => {
-    setState((current) => ({ ...current, locations: current.locations.filter((location) => location.id !== id) }));
+    setState((current) => {
+      const actor = currentUser(current);
+      return {
+        ...current,
+        locations: current.locations.filter((location) => location.id !== id),
+        systemLogs: [
+          buildLog(actor.name, current.role, "Location Removed", id, `Removed location ${id}`, "System"),
+          ...current.systemLogs,
+        ],
+      };
+    });
   }, []);
 
   const saveUser = useCallback((user: DemoUser) => {
-    setState((current) => ({
-      ...current,
-      users: current.users.some((entry) => entry.id === user.id)
-        ? current.users.map((entry) => entry.id === user.id ? user : entry)
-        : [user, ...current.users],
-    }));
-    toast.success("Demo account saved");
+    setState((current) => {
+      const actor = currentUser(current);
+      const exists = current.users.some((entry) => entry.id === user.id);
+      return {
+        ...current,
+        users: exists
+          ? current.users.map((entry) => entry.id === user.id ? user : entry)
+          : [user, ...current.users],
+        systemLogs: [
+          buildLog(actor.name, current.role, exists ? "User Updated" : "User Created", user.id, `${user.name} (${user.role})`, "System"),
+          ...current.systemLogs,
+        ],
+      };
+    });
+    toast.success("User account saved");
   }, []);
 
   const updateSettings = useCallback((patch: Partial<FacilityState["settings"]>) => {
-    setState((current) => ({ ...current, settings: { ...current.settings, ...patch } }));
+    setState((current) => {
+      const actor = currentUser(current);
+      return {
+        ...current,
+        settings: { ...current.settings, ...patch },
+        systemLogs: [
+          buildLog(actor.name, current.role, "Settings Updated", "System Config", `Updated ${Object.keys(patch).join(", ")}`, "System"),
+          ...current.systemLogs,
+        ],
+      };
+    });
   }, []);
 
   const markNotificationRead = useCallback((id: string) => {
@@ -229,14 +489,37 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const updateAvatar = useCallback((userId: string, avatarUrl: string | null) => {
+    setState((current) => {
+      const actor = currentUser(current);
+      return {
+        ...current,
+        users: current.users.map((u) => u.id === userId ? { ...u, avatarUrl } : u),
+        systemLogs: [
+          buildLog(actor.name, current.role, "Avatar Updated", userId, avatarUrl ? "Profile photo uploaded" : "Profile photo removed", "System"),
+          ...current.systemLogs,
+        ],
+      };
+    });
+    toast.success(avatarUrl ? "Profile photo updated" : "Profile photo removed");
+  }, []);
+
   const actions = useMemo<FacilityActions>(() => ({
     state,
     ready,
+    theme,
+    toggleTheme,
     setRole,
+    loginAsUser,
+    logout,
+    resetDemoState,
+    updateAvatar,
     addReport,
     updateReport,
     assignPersonnel,
+    autoMatchAllPending,
     updateStatus,
+    reopenReport,
     addProgressNote,
     deleteReport,
     addFeedback,
@@ -249,7 +532,7 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
     markNotificationRead,
     markAllNotificationsRead,
     addNotification,
-  }), [state, ready, setRole, addReport, updateReport, assignPersonnel, updateStatus, addProgressNote, deleteReport, addFeedback, savePersonnel, updateAvailability, saveLocation, deleteLocation, saveUser, updateSettings, markNotificationRead, markAllNotificationsRead, addNotification]);
+  }), [state, ready, theme, toggleTheme, setRole, loginAsUser, logout, resetDemoState, updateAvatar, addReport, updateReport, assignPersonnel, autoMatchAllPending, updateStatus, reopenReport, addProgressNote, deleteReport, addFeedback, savePersonnel, updateAvailability, saveLocation, deleteLocation, saveUser, updateSettings, markNotificationRead, markAllNotificationsRead, addNotification]);
 
   return <FacilityContext.Provider value={actions}>{children}</FacilityContext.Provider>;
 }

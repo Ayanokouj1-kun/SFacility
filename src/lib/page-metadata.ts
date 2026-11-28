@@ -1,5 +1,5 @@
 export function createPageHead(title: string, description: string) {
-  const pageTitle = `${title} | FacilityCare`;
+  const pageTitle = `${title} | SmartFacility`;
 
   return {
     meta: [
