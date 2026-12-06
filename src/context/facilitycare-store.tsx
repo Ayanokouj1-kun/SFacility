@@ -2,10 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { toast } from "sonner";
 
 import {
+  accountSaveError,
+  accountDeleteError,
   currentUser,
   defaultMatchingWeights,
-  demoUsers,
   makeDemoState,
+  mergeSavedUsers,
+  normalizeAccount,
   type AssignmentMeta,
   type Availability,
   type DemoNotification,
@@ -47,7 +50,8 @@ interface FacilityActions {
   updateAvailability: (personnelId: string, availability: Availability) => void;
   saveLocation: (location: SchoolLocation) => void;
   deleteLocation: (id: string) => void;
-  saveUser: (user: DemoUser) => void;
+  saveUser: (user: DemoUser) => boolean;
+  deleteUser: (userId: string) => boolean;
   updateSettings: (patch: Partial<FacilityState["settings"]>) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -123,29 +127,36 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as Partial<FacilityState>;
-        const defaults = makeDemoState();
-        const savedUsersById = new Map((saved.users ?? []).map((u) => [u.id, u]));
-        const mergedSeedUsers = defaults.users.map((seedUser) => {
-          const savedUser = savedUsersById.get(seedUser.id);
-          return savedUser
-            ? { ...savedUser, ...seedUser, active: savedUser.active }
-            : seedUser;
+        setState((current) => {
+          const defaults = makeDemoState();
+          const mergedUsers = mergeSavedUsers(defaults.users, saved.users);
+          const createdDuringLoad = current.users.filter(
+            (user) => !mergedUsers.some((entry) => entry.id === user.id),
+          );
+          const users = [...mergedUsers, ...createdDuringLoad];
+          const signedInDuringLoad = current.isAuthenticated && Boolean(current.currentUserId);
+          const currentUserId = signedInDuringLoad ? current.currentUserId : saved.currentUserId ?? null;
+          const sessionUser = users.find((user) => user.id === currentUserId && user.active);
+          const keepLiveSession = signedInDuringLoad && Boolean(sessionUser);
+          return {
+            ...defaults,
+            ...saved,
+            users,
+            reports: keepLiveSession ? current.reports : saved.reports ?? defaults.reports,
+            personnel: keepLiveSession ? current.personnel : saved.personnel ?? defaults.personnel,
+            locations: keepLiveSession ? current.locations : saved.locations ?? defaults.locations,
+            notifications: keepLiveSession ? current.notifications : saved.notifications ?? defaults.notifications,
+            systemLogs: keepLiveSession
+              ? current.systemLogs
+              : Array.isArray(saved.systemLogs) && saved.systemLogs.length > 0
+                ? saved.systemLogs
+                : defaults.systemLogs,
+            settings: { ...defaults.settings, ...(keepLiveSession ? current.settings : saved.settings) },
+            isAuthenticated: Boolean(sessionUser) && (keepLiveSession || Boolean(saved.isAuthenticated)),
+            currentUserId: sessionUser?.id ?? null,
+            role: sessionUser?.role ?? defaults.role,
+          };
         });
-        const customUsers = (saved.users ?? []).filter(
-          (u) => !defaults.users.some((seedUser) => seedUser.id === u.id),
-        );
-        const nextState: FacilityState = {
-          ...defaults,
-          ...saved,
-          users: [...mergedSeedUsers, ...customUsers],
-          systemLogs: Array.isArray(saved.systemLogs) && saved.systemLogs.length > 0 ? saved.systemLogs : defaults.systemLogs,
-          settings: { ...defaults.settings, ...saved.settings },
-        };
-        if (!nextState.users.some((user) => user.id === nextState.currentUserId)) {
-          nextState.currentUserId = demoUsers[0]?.id ?? "USR-001";
-          nextState.role = "admin";
-        }
-        setState(nextState);
       }
     } catch {
       toast.error("Saved system state could not be loaded. Initializing fresh workspace.");
@@ -165,23 +176,28 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
   }, [state.users]);
 
   const loginAsUser = useCallback((userId: string) => {
-    const targetUser = state.users.find((user) => user.id === userId && user.active);
-    if (!targetUser) {
+    let signedInName = "";
+    setState((current) => {
+      const targetUser = current.users.find((user) => user.id === userId && user.active);
+      if (!targetUser) return current;
+      signedInName = targetUser.name;
+      return {
+        ...current,
+        role: targetUser.role,
+        currentUserId: targetUser.id,
+        isAuthenticated: true,
+        systemLogs: [
+          buildLog(targetUser.name, targetUser.role, "User Sign In", targetUser.username ?? targetUser.email, "Authenticated into SmartFacility workspace", "Auth"),
+          ...current.systemLogs,
+        ],
+      };
+    });
+    if (!signedInName) {
       toast.error("Account is inactive or not found");
       return;
     }
-    setState((current) => ({
-      ...current,
-      role: targetUser.role,
-      currentUserId: targetUser.id,
-      isAuthenticated: true,
-      systemLogs: [
-        buildLog(targetUser.name, targetUser.role, "User Sign In", targetUser.username ?? targetUser.email, `Authenticated into SmartFacility workspace`, "Auth"),
-        ...current.systemLogs,
-      ],
-    }));
-    toast.success(`Signed in as ${targetUser.name}`);
-  }, [state.users]);
+    toast.success(`Signed in as ${signedInName}`);
+  }, []);
 
   const logout = useCallback(() => {
     setState((current) => {
@@ -442,22 +458,81 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const saveUser = useCallback((user: DemoUser) => {
+  const saveUser = useCallback((draft: DemoUser) => {
+    const account = normalizeAccount(draft);
+    let error: string | null = null;
     setState((current) => {
+      error = accountSaveError(account, current);
+      if (error) return current;
       const actor = currentUser(current);
-      const exists = current.users.some((entry) => entry.id === user.id);
+      const exists = current.users.some((entry) => entry.id === account.id);
+      const isSelf = current.currentUserId === account.id;
+      const reporterRole = account.role === "student" || account.role === "staff" ? account.role : null;
       return {
         ...current,
+        role: isSelf ? account.role : current.role,
         users: exists
-          ? current.users.map((entry) => entry.id === user.id ? user : entry)
-          : [user, ...current.users],
+          ? current.users.map((entry) => entry.id === account.id ? account : entry)
+          : [account, ...current.users],
+        reports: current.reports.map((report) => {
+          if (report.reportedById !== account.id) return report;
+          const nextReporterRole = reporterRole ?? report.reporterRole;
+          if (report.reportedBy === account.name && report.reporterRole === nextReporterRole) return report;
+          return { ...report, reportedBy: account.name, reporterRole: nextReporterRole };
+        }),
         systemLogs: [
-          buildLog(actor.name, current.role, exists ? "User Updated" : "User Created", user.id, `${user.name} (${user.role})`, "System"),
+          buildLog(
+            actor.name,
+            isSelf ? account.role : current.role,
+            exists ? "User Updated" : "User Created",
+            account.id,
+            `${account.name} (${account.role}, ${account.active ? "active" : "inactive"})`,
+            "System",
+          ),
           ...current.systemLogs,
         ],
       };
     });
+    if (error) {
+      toast.error(error);
+      return false;
+    }
     toast.success("User account saved");
+    return true;
+  }, []);
+
+  const deleteUser = useCallback((userId: string) => {
+    let error: string | null = null;
+    let deletedName = "";
+    setState((current) => {
+      error = accountDeleteError(userId, current);
+      if (error) return current;
+      const target = current.users.find((entry) => entry.id === userId);
+      if (!target) return current;
+      deletedName = target.name;
+      const actor = currentUser(current);
+      return {
+        ...current,
+        users: current.users.filter((entry) => entry.id !== userId),
+        systemLogs: [
+          buildLog(
+            actor.name,
+            current.role,
+            "User Deleted",
+            userId,
+            `Deleted ${target.name} (${target.username ?? target.email}, ${target.role})`,
+            "System",
+          ),
+          ...current.systemLogs,
+        ],
+      };
+    });
+    if (error) {
+      toast.error(error);
+      return false;
+    }
+    toast.success(`Deleted account ${deletedName || userId}`);
+    return true;
   }, []);
 
   const updateSettings = useCallback((patch: Partial<FacilityState["settings"]>) => {
@@ -528,11 +603,12 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
     saveLocation,
     deleteLocation,
     saveUser,
+    deleteUser,
     updateSettings,
     markNotificationRead,
     markAllNotificationsRead,
     addNotification,
-  }), [state, ready, theme, toggleTheme, setRole, loginAsUser, logout, resetDemoState, updateAvatar, addReport, updateReport, assignPersonnel, autoMatchAllPending, updateStatus, reopenReport, addProgressNote, deleteReport, addFeedback, savePersonnel, updateAvailability, saveLocation, deleteLocation, saveUser, updateSettings, markNotificationRead, markAllNotificationsRead, addNotification]);
+  }), [state, ready, theme, toggleTheme, setRole, loginAsUser, logout, resetDemoState, updateAvatar, addReport, updateReport, assignPersonnel, autoMatchAllPending, updateStatus, reopenReport, addProgressNote, deleteReport, addFeedback, savePersonnel, updateAvailability, saveLocation, deleteLocation, saveUser, deleteUser, updateSettings, markNotificationRead, markAllNotificationsRead, addNotification]);
 
   return <FacilityContext.Provider value={actions}>{children}</FacilityContext.Provider>;
 }

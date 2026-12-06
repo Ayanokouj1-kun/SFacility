@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -14,9 +14,11 @@ import {
   FileText,
   Filter,
   GitBranch,
+  Image as ImageIcon,
   MapPin,
+  Maximize2,
   MessageSquareText,
-  MoreHorizontal,
+  Pencil,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -28,7 +30,7 @@ import {
   Wrench,
 } from "lucide-react";
 
-import { FacilityShell } from "@/components/facility-shell";
+import { FacilityShell, RoleGuard } from "@/components/facility-shell";
 import {
   AvailabilityBadge,
   CircularScoreGauge,
@@ -105,7 +107,7 @@ function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9 min-w-32 bg-background text-xs sm:text-sm" aria-label={label}>
+      <SelectTrigger className="h-8 min-w-[125px] bg-background text-xs" aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
@@ -124,82 +126,143 @@ function MatchScoreCard({
   match,
   reportId,
   rank,
+  expanded,
+  onSelect,
   onAssign,
 }: {
   match: PersonnelMatch;
   reportId: string;
   rank: number;
+  expanded?: boolean;
+  onSelect?: () => void;
   onAssign?: () => void;
 }) {
   const { personnel, breakdown, eligible, activeTasks, matchedSkills, reasons, warnings } = match;
   const isTopPick = rank === 1 && eligible;
-  return (
-    <div
-      className={`rounded-lg border p-4 transition-colors ${
-        isTopPick
-          ? "border-primary/60 bg-primary/[0.025] shadow-xs"
-          : "border-border bg-card hover:border-border/80"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <PersonAvatar name={personnel.name} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                #{rank}
-              </span>
-              <p className="text-sm font-semibold text-foreground sm:text-base">{personnel.name}</p>
+  const showExpanded = expanded ?? isTopPick;
+
+  if (!showExpanded) {
+    return (
+      <div
+        role={onSelect ? "button" : undefined}
+        tabIndex={onSelect ? 0 : undefined}
+        onClick={onSelect}
+        onKeyDown={(e) => {
+          if (onSelect && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className={`flex flex-col gap-2.5 rounded-lg border p-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+          onSelect ? "cursor-pointer" : ""
+        } ${
+          eligible
+            ? "border-border bg-card hover:border-primary/50 hover:bg-primary/[0.02]"
+            : "border-border/60 bg-muted/20 opacity-75 hover:border-border"
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-muted-foreground">
+            #{rank}
+          </span>
+          <PersonAvatar name={personnel.name} size="small" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="truncate text-sm font-medium text-foreground">{personnel.name}</span>
               <AvailabilityBadge availability={personnel.availability} />
-              {isTopPick && (
-                <Badge className="border-transparent bg-primary text-primary-foreground">
-                  Top Recommendation
+              {!eligible && (
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] text-muted-foreground">
+                  Ineligible
                 </Badge>
               )}
+            </div>
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {personnel.specialization} · {personnel.baseLocation} · {activeTasks}/{personnel.capacity} tasks
+            </p>
+            <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
+              <span>Exp <strong className="text-foreground">{breakdown.expertise}%</strong></span>
+              <span>Avail <strong className="text-foreground">{breakdown.availability}%</strong></span>
+              <span>Load <strong className="text-foreground">{breakdown.workload}%</strong></span>
+              <span>Loc <strong className="text-foreground">{breakdown.location}%</strong></span>
+              <span>Track <strong className="text-foreground">{breakdown.trackRecord}%</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
+          <div className="text-right">
+            <span className="text-base font-bold tabular-nums text-foreground">{breakdown.total}%</span>
+            <p className="text-[10px] text-muted-foreground">match</p>
+          </div>
+          {onAssign && (
+            <Button
+              size="sm"
+              variant={eligible ? "outline" : "ghost"}
+              className="h-8 px-2.5 text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAssign();
+              }}
+            >
+              <Check className="h-3.5 w-3.5" /> {eligible ? "Assign" : "Override"}
+            </Button>
+          )}
+        </div>
+        <span className="sr-only">Recommendation for {reportId}</span>
+      </div>
+    );
+  }
+
+  const factors = [
+    { label: "Expertise", value: breakdown.expertise },
+    { label: "Availability", value: breakdown.availability },
+    { label: "Workload", value: breakdown.workload },
+    { label: "Location", value: breakdown.location },
+    { label: "Track record", value: breakdown.trackRecord },
+  ];
+
+  return (
+    <div className="rounded-lg border border-primary/50 bg-primary/[0.03] p-4 shadow-xs">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div className="flex min-w-0 items-start gap-3">
+          <PersonAvatar name={personnel.name} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="border-transparent bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">
+                {isTopPick ? "#1 Best Match" : `#${rank} Selected`}
+              </Badge>
+              <p className="text-base font-semibold text-foreground">{personnel.name}</p>
+              <AvailabilityBadge availability={personnel.availability} />
               {!eligible && (
-                <Badge variant="outline" className="text-muted-foreground">
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] text-muted-foreground">
                   Ineligible
                 </Badge>
               )}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              {personnel.specialization} · {personnel.employeeId} · Base: {personnel.baseLocation}
+              {personnel.specialization} · {personnel.baseLocation} · {activeTasks}/{personnel.capacity} active tasks
             </p>
           </div>
         </div>
-        <CircularScoreGauge score={breakdown.total} size={58} />
-      </div>
-
-      <Progress value={breakdown.total} className="mt-3 h-1.5" aria-label={`${breakdown.total}% match`} />
-
-      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md bg-muted/40 p-3 text-xs sm:grid-cols-5">
-        <div>
-          <span className="text-muted-foreground">Expertise</span>
-          <p className="mt-0.5 font-semibold text-foreground">{breakdown.expertise}%</p>
-        </div>
-        <div>
-          <span className="text-muted-foreground">Availability</span>
-          <p className="mt-0.5 font-semibold text-foreground">{breakdown.availability}%</p>
-        </div>
-        <div>
-          <span className="text-muted-foreground">Workload</span>
-          <p className="mt-0.5 font-semibold text-foreground">
-            {breakdown.workload}% ({activeTasks}/{personnel.capacity})
-          </p>
-        </div>
-        <div>
-          <span className="text-muted-foreground">Location fit</span>
-          <p className="mt-0.5 font-semibold text-foreground">{breakdown.location}%</p>
-        </div>
-        <div>
-          <span className="text-muted-foreground">Track record</span>
-          <p className="mt-0.5 font-semibold text-foreground">{breakdown.trackRecord}%</p>
+        <div className="flex items-center gap-3 self-end sm:self-start">
+          <CircularScoreGauge score={breakdown.total} size={54} />
         </div>
       </div>
 
-      {matchedSkills.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground">Relevant skills:</span>
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5 rounded-md border border-border/70 bg-background/80 p-3 sm:grid-cols-5">
+        {factors.map((factor) => (
+          <div key={factor.label} className="space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-muted-foreground">{factor.label}</span>
+              <span className="font-semibold tabular-nums text-foreground">{factor.value}%</span>
+            </div>
+            <Progress value={factor.value} className="h-1" aria-label={factor.label} />
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
           {matchedSkills.map((skill) => (
             <span
               key={skill}
@@ -208,22 +271,33 @@ function MatchScoreCard({
               {skill}
             </span>
           ))}
+          {reasons[0] && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+              <Check className="h-3 w-3 text-primary" /> {reasons[0]}
+            </span>
+          )}
         </div>
-      )}
-
-      {reasons.length > 0 && (
-        <ul className="mt-3 space-y-1 border-t border-border pt-2.5 text-xs text-muted-foreground">
-          {reasons.slice(0, 3).map((reason) => (
-            <li key={reason} className="flex items-start gap-1.5">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>{reason}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+        <div className="flex items-center gap-2">
+          <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+            <Link to="/personnel/$personId" params={{ personId: personnel.id }}>
+              Profile <ArrowRight className="h-3 w-3" />
+            </Link>
+          </Button>
+          {onAssign && (
+            <Button
+              size="sm"
+              variant={eligible ? "default" : "outline"}
+              className="h-7 px-3 text-xs"
+              onClick={onAssign}
+            >
+              <Check className="h-3.5 w-3.5" /> {eligible ? `Assign to ${reportId}` : "Override & assign"}
+            </Button>
+          )}
+        </div>
+      </div>
 
       {warnings.length > 0 && (
-        <div className="mt-2.5 space-y-1 rounded-md bg-status-pending/40 px-3 py-2 text-xs text-status-pending-foreground">
+        <div className="mt-2.5 space-y-1 rounded-md bg-status-pending/40 px-3 py-1.5 text-[11px] text-status-pending-foreground">
           {warnings.map((warning) => (
             <p key={warning} className="flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -232,19 +306,6 @@ function MatchScoreCard({
           ))}
         </div>
       )}
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="sm">
-          <Link to="/personnel/$personId" params={{ personId: personnel.id }}>
-            View profile <ArrowRight />
-          </Link>
-        </Button>
-        {onAssign && (
-          <Button size="sm" variant={eligible ? "default" : "outline"} onClick={onAssign}>
-            <Check /> {eligible ? "Assign to issue" : "Override & assign"}
-          </Button>
-        )}
-      </div>
       <span className="sr-only">Recommendation for {reportId}</span>
     </div>
   );
@@ -311,23 +372,25 @@ export function IssueListPage() {
 
   const pageCount = Math.max(1, Math.ceil(filteredReports.length / pageSize));
   const visibleReports = filteredReports.slice((page - 1) * pageSize, page * pageSize);
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    category !== "all" ||
+    priority !== "all" ||
+    status !== "all" ||
+    buildingFilter !== "all" ||
+    dateRange !== "all";
 
-  if (!isAdmin) {
-    return (
-      <FacilityShell>
-        <PageHeader title="Issue Reports" description="This workspace is available to facility administrators." />
-        <EmptyState
-          title="Facility Administrator access required"
-          detail="Switch to the facility administrator role from the profile menu to manage campus-wide reports."
-          action={
-            <Button asChild>
-              <Link to="/">Return to dashboard</Link>
-            </Button>
-          }
-        />
-      </FacilityShell>
-    );
-  }
+  const statusCounts = useMemo(
+    () => ({
+      all: state.reports.length,
+      Pending: state.reports.filter((r) => r.status === "Pending").length,
+      Assigned: state.reports.filter((r) => r.status === "Assigned").length,
+      "In Progress": state.reports.filter((r) => r.status === "In Progress").length,
+      Resolved: state.reports.filter((r) => r.status === "Resolved").length,
+      Rejected: state.reports.filter((r) => r.status === "Rejected").length,
+    }),
+    [state.reports],
+  );
 
   const openEditor = (report: IssueReport) => {
     setEditing(report);
@@ -345,103 +408,124 @@ export function IssueListPage() {
   };
 
   return (
+    <RoleGuard allowed={["admin"]}>
     <FacilityShell>
       <PageHeader
-        eyebrow="Issue Reporting Management"
         title="Issue Reports"
-        description="Search, filter, sort, and manage reported school facility issues, assignments, and SLA tracking."
+        description="Search, filter, and assign reported campus facility issues."
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            {pendingUnassignedCount > 0 && (
-              <Button size="sm" onClick={autoMatchAllPending}>
-                <Wand2 className="h-4 w-4" /> Auto-match {pendingUnassignedCount} pending
-              </Button>
-            )}
-            <span className="rounded-md border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">
-              {state.reports.length} total reports
-            </span>
-          </div>
+          pendingUnassignedCount > 0 ? (
+            <Button size="sm" onClick={autoMatchAllPending}>
+              <Wand2 className="h-3.5 w-3.5" /> Auto-match {pendingUnassignedCount} pending
+            </Button>
+          ) : undefined
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="relative w-full xl:max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search report ID, title, or room"
-            className="bg-card pl-9"
-            aria-label="Search reports"
-          />
+      {/* Unified filter & status bar */}
+      <div className="mb-4 rounded-lg border border-border bg-card p-3">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-xs">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Search ID, title, or room..."
+              className="h-8 bg-background pl-8 text-xs"
+              aria-label="Search reports"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterSelect
+              label="Priority"
+              value={priority}
+              values={priorities}
+              onChange={(v) => {
+                setPriority(v);
+                setPage(1);
+              }}
+            />
+            <FilterSelect
+              label="Category"
+              value={category}
+              values={[...new Set([...issueCategories, ...(state.settings.customCategories ?? []), ...state.settings.enabledCategories])]}
+              onChange={(v) => {
+                setCategory(v);
+                setPage(1);
+              }}
+            />
+            <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
+              <SelectTrigger className="h-8 w-36 bg-background text-xs" aria-label="Sort reports">
+                <ArrowDownUp className="mr-1 h-3 w-3" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest first</SelectItem>
+                <SelectItem value="oldest">Oldest first</SelectItem>
+                <SelectItem value="priority">Urgent first</SelectItem>
+                <SelectItem value="status">Status A–Z</SelectItem>
+                <SelectItem value="title">Title A–Z</SelectItem>
+              </SelectContent>
+            </Select>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("all");
+                  setPriority("all");
+                  setStatus("all");
+                  setBuildingFilter("all");
+                  setDateRange("all");
+                  setPage(1);
+                }}
+              >
+                <RotateCcw className="mr-1 h-3 w-3" /> Reset
+              </Button>
+            )}
+            <span className="ml-auto hidden text-xs tabular-nums text-muted-foreground xl:inline-block">
+              {filteredReports.length} of {state.reports.length}
+            </span>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Filter className="mr-1 h-4 w-4 text-muted-foreground" />
-          <FilterSelect
-            label="Status"
-            value={status}
-            values={issueStatuses}
-            onChange={(v) => {
-              setStatus(v);
-              setPage(1);
-            }}
-          />
-          <FilterSelect
-            label="Priority"
-            value={priority}
-            values={priorities}
-            onChange={(v) => {
-              setPriority(v);
-              setPage(1);
-            }}
-          />
-          <FilterSelect
-            label="Category"
-            value={category}
-            values={issueCategories}
-            onChange={(v) => {
-              setCategory(v);
-              setPage(1);
-            }}
-          />
-          <FilterSelect
-            label="Building"
-            value={buildingFilter}
-            values={buildings}
-            onChange={(v) => {
-              setBuildingFilter(v);
-              setPage(1);
-            }}
-          />
-          <FilterSelect
-            label="Date"
-            value={dateRange}
-            values={["7 days", "30 days"]}
-            onChange={(v) => {
-              setDateRange(v);
-              setPage(1);
-            }}
-          />
-          <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-            <SelectTrigger className="h-9 min-w-36 bg-card text-xs sm:text-sm" aria-label="Sort reports">
-              <ArrowDownUp className="mr-1 h-3.5 w-3.5" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="newest">Newest first</SelectItem>
-              <SelectItem value="oldest">Oldest first</SelectItem>
-              <SelectItem value="priority">Priority (Urgent first)</SelectItem>
-              <SelectItem value="status">Status A–Z</SelectItem>
-              <SelectItem value="title">Title A–Z</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5">
+          {(["all", ...issueStatuses] as const).map((item) => {
+            const active = status === item;
+            const count = statusCounts[item];
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => {
+                  setStatus(item);
+                  setPage(1);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                }`}
+              >
+                <span>{item === "all" ? "All" : item}</span>
+                <span
+                  className={`rounded-sm px-1.5 py-0.2 text-[10px] tabular-nums ${
+                    active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <Card className="overflow-hidden rounded-lg border-border shadow-xs">
+      <Card className="overflow-hidden rounded-lg border-border shadow-none">
         {!ready ? (
           <TableSkeleton rows={6} />
         ) : visibleReports.length === 0 ? (
@@ -451,6 +535,7 @@ export function IssueListPage() {
             action={
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   setQuery("");
                   setCategory("all");
@@ -466,51 +551,15 @@ export function IssueListPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1140px] border-collapse text-left text-[13px]">
-              <thead className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Report ID</th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 hover:text-foreground"
-                      onClick={() => setSort(sort === "title" ? "newest" : "title")}
-                    >
-                      Issue Title <ArrowDownUp className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">Facility / Location</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 hover:text-foreground"
-                      onClick={() => setSort("priority")}
-                    >
-                      Priority <ArrowDownUp className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 hover:text-foreground"
-                      onClick={() => setSort(sort === "newest" ? "oldest" : "newest")}
-                    >
-                      Date Reported <ArrowDownUp className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 hover:text-foreground"
-                      onClick={() => setSort("status")}
-                    >
-                      Status <ArrowDownUp className="h-3 w-3" />
-                    </button>
-                  </th>
-                  <th className="px-4 py-3">Assigned Personnel</th>
-                  <th className="px-4 py-3">SLA</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-3.5 py-2.5 font-medium">Issue</th>
+                  <th className="px-3.5 py-2.5 font-medium">Location</th>
+                  <th className="px-3.5 py-2.5 font-medium">Priority</th>
+                  <th className="px-3.5 py-2.5 font-medium">Status</th>
+                  <th className="px-3.5 py-2.5 font-medium">Assignee</th>
+                  <th className="px-3.5 py-2.5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -519,81 +568,93 @@ export function IssueListPage() {
                   const sla = getSlaInfo(report);
                   return (
                     <tr key={report.id} className="align-middle transition-colors hover:bg-muted/30">
-                      <td className="whitespace-nowrap px-4 py-3.5 font-medium text-primary">
-                        <Link to="/issues/$issueId" params={{ issueId: report.id }} className="hover:underline">
-                          {report.id}
-                        </Link>
+                      <td className="max-w-[280px] px-3.5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <Link
+                            to="/issues/$issueId"
+                            params={{ issueId: report.id }}
+                            className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary hover:underline"
+                          >
+                            {report.id}
+                          </Link>
+                          <Link
+                            to="/issues/$issueId"
+                            params={{ issueId: report.id }}
+                            className="truncate text-sm font-medium text-foreground hover:text-primary"
+                          >
+                            {report.title}
+                          </Link>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {report.category} · {report.reportedBy} · {formatDate(report.submittedAt)}
+                        </p>
                       </td>
-                      <td className="max-w-60 px-4 py-3.5">
-                        <Link
-                          to="/issues/$issueId"
-                          params={{ issueId: report.id }}
-                          className="block truncate font-medium text-foreground hover:text-primary"
-                        >
-                          {report.title}
-                        </Link>
-                        <p className="mt-0.5 text-xs text-muted-foreground">By {report.reportedBy}</p>
+                      <td className="px-3.5 py-2.5 text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          {report.building} · {report.location}
+                        </span>
                       </td>
-                      <td className="max-w-48 px-4 py-3.5">
-                        <LocationLabel building={report.building} location={report.location} />
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">{report.category}</td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-3.5 py-2.5">
                         <PriorityBadge priority={report.priority} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
-                        {formatDate(report.submittedAt)}
+                      <td className="px-3.5 py-2.5">
+                        <div className="flex flex-col items-start gap-0.5">
+                          <StatusBadge status={report.status} />
+                          <span className="text-[10px] text-muted-foreground">{sla.label}</span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <StatusBadge status={report.status} />
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
+                      <td className="px-3.5 py-2.5">
                         {assigned ? (
-                          <div>
-                            <p className="font-medium text-foreground">{assigned.name}</p>
-                            {report.assignmentMeta && (
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                {report.assignmentMeta.score}% match
-                              </p>
-                            )}
+                          <div className="flex items-center gap-2">
+                            <PersonAvatar name={assigned.name} size="small" />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-foreground">{assigned.name}</p>
+                              {report.assignmentMeta && (
+                                <p className="text-[10px] text-muted-foreground">
+                                  {report.assignmentMeta.score}% match
+                                </p>
+                              )}
+                            </div>
                           </div>
                         ) : (
-                          <span className="italic">Unassigned</span>
+                          <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                            <Link to="/matching" search={{ issueId: report.id }}>
+                              <Sparkles className="h-3 w-3 text-primary" /> Match
+                            </Link>
+                          </Button>
                         )}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <SlaBadge sla={sla} />
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label={`Actions for ${report.id}`}>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem asChild>
-                              <Link to="/issues/$issueId" params={{ issueId: report.id }}>
-                                <Eye className="h-4 w-4" /> View details
-                              </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => openEditor(report)}>
-                              <FileText className="h-4 w-4" /> Edit report
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                              <Link to="/matching" search={{ issueId: report.id }}>
-                                <Sparkles className="h-4 w-4" /> Find personnel match
-                              </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => setDeletingReport(report)}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" /> Delete report
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                      <td className="px-3.5 py-2.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                            <Link to="/issues/$issueId" params={{ issueId: report.id }}>
+                              View <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => openEditor(report)}
+                            aria-label={`Edit ${report.id}`}
+                            title="Edit report"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            onClick={() => setDeletingReport(report)}
+                            aria-label={`Delete ${report.id}`}
+                            title="Delete report"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -687,6 +748,7 @@ export function IssueListPage() {
         </AlertDialogContent>
       </AlertDialog>
     </FacilityShell>
+    </RoleGuard>
   );
 }
 
@@ -704,11 +766,13 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
     (report) => report.status !== "Resolved" && report.status !== "Rejected",
   );
   const [selectedId, setSelectedId] = useState(initialIssueId ?? "");
+  const [inspectedPersonnelId, setInspectedPersonnelId] = useState<string | null>(null);
   const [preset, setPreset] = useState<MatchingPresetId | "custom">("balanced");
 
   useEffect(() => {
     if (initialIssueId) {
       setSelectedId(initialIssueId);
+      setInspectedPersonnelId(null);
     }
   }, [initialIssueId]);
 
@@ -739,95 +803,95 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
     updateSettings({ matchingWeights: { ...weights, [key]: value } });
   };
 
-  if (state.role !== "admin") {
-    return (
-      <FacilityShell>
-        <PageHeader title="Matching Results" description="Personnel recommendations are managed by facility administrators." />
-        <EmptyState
-          title="Facility Administrator access required"
-          detail="Switch to the facility administrator role to review staffing recommendations."
-          action={
-            <Button asChild>
-              <Link to="/">Return to dashboard</Link>
-            </Button>
-          }
-        />
-      </FacilityShell>
-    );
-  }
-
   return (
+    <RoleGuard allowed={["admin"]}>
     <FacilityShell>
       <PageHeader
-        eyebrow="Intelligent Issue Matching"
         title="Matching Results"
-        description="Compare ranked personnel recommendations generated by the deterministic multi-criteria scoring model across expertise, availability, workload, proximity, and track record."
+        description="1. Select an open issue → 2. Review ranked 5-factor scores → 3. Assign technician."
         action={
           pendingUnassignedCount > 0 ? (
-            <Button onClick={autoMatchAllPending}>
-              <Wand2 /> Auto-match {pendingUnassignedCount} pending
+            <Button size="sm" onClick={autoMatchAllPending}>
+              <Wand2 className="h-3.5 w-3.5" /> Auto-match {pendingUnassignedCount} pending
             </Button>
           ) : undefined
         }
       />
-      <div className="grid gap-6 xl:grid-cols-[0.95fr_1.4fr]">
-        <div>
-          <Card className="rounded-lg border-border p-5 shadow-xs">
-            <SectionHeading title="Select an Open Issue" detail="Reports awaiting or active for personnel matching" />
+      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <div className="space-y-4">
+          <Card className="rounded-lg border-border p-4 shadow-none">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Open Issues</h2>
+              <span className="rounded-sm bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {candidateReports.length}
+              </span>
+            </div>
             {candidateReports.length === 0 ? (
-              <EmptyState title="No open issues" detail="There are no reports available for matching." />
+              <EmptyState title="No open issues" detail="All reports are currently resolved or closed." />
             ) : (
-              <div className="space-y-2">
-                {candidateReports.map((report) => (
-                  <button
-                    type="button"
-                    key={report.id}
-                    onClick={() => setSelectedId(report.id)}
-                    className={`w-full rounded-md border p-3 text-left transition-colors ${
-                      selected?.id === report.id
-                        ? "border-primary bg-primary/[0.04]"
-                        : "border-border hover:bg-muted/40"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium text-foreground">{report.title}</p>
-                      <PriorityBadge priority={report.priority} />
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {report.id} · {report.category} · {report.status}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {report.building} · {report.location}
-                    </p>
-                  </button>
-                ))}
+              <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
+                {candidateReports.map((report) => {
+                  const assignee = state.personnel.find((p) => p.id === report.assignedPersonnelId);
+                  const isSelected = selected?.id === report.id;
+                  return (
+                    <button
+                      type="button"
+                      key={report.id}
+                      onClick={() => {
+                        setSelectedId(report.id);
+                        setInspectedPersonnelId(null);
+                      }}
+                      className={`w-full rounded-md border p-2.5 text-left transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/[0.06]"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {!assignee && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="Unassigned" />}
+                            <span className="font-mono text-[10px] font-medium text-primary">{report.id}</span>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs font-medium text-foreground">{report.title}</p>
+                        </div>
+                        <PriorityBadge priority={report.priority} />
+                      </div>
+                      <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                        {report.building} · {report.location}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>{report.category}</span>
+                        <span className={assignee ? "font-medium text-foreground" : "text-amber-600 dark:text-amber-400"}>
+                          {assignee ? assignee.name : "Needs assignment"}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </Card>
 
-          <Card className="mt-4 rounded-lg border-border p-5 shadow-xs">
+          <Card className="rounded-lg border-border p-4 shadow-none">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-primary" />
-                <h2 className="text-base font-semibold text-foreground">Scoring Criteria Weights</h2>
+              <div className="flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+                <h2 className="text-sm font-semibold text-foreground">Scoring Weights</h2>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => applyPreset("balanced")}>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => applyPreset("balanced")}>
                 Reset
               </Button>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Adjust criterion priorities to inspect how rankings respond for the selected issue.
-            </p>
 
-            <div className="mt-3">
-              <Label className="text-xs text-muted-foreground">Scoring profile</Label>
+            <div className="mt-2.5">
               <Select
                 value={preset}
                 onValueChange={(value) => {
                   if (value !== "custom") applyPreset(value as MatchingPresetId);
                 }}
               >
-                <SelectTrigger className="mt-1.5 h-9 text-xs sm:text-sm" aria-label="Matching preset">
+                <SelectTrigger className="h-8 text-xs" aria-label="Matching preset">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -841,12 +905,12 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
               </Select>
             </div>
 
-            <div className="mt-4 space-y-3.5">
+            <div className="mt-3 space-y-2.5">
               {weightFields.map(({ key, label }) => {
                 const pct = Math.round(normalized[key] * 100);
                 return (
-                  <div key={key} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
                       <span className="text-muted-foreground">{label}</span>
                       <span className="font-semibold tabular-nums text-foreground">{pct}%</span>
                     </div>
@@ -862,82 +926,89 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
                 );
               })}
             </div>
-            <p className="mt-4 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
-              Scores reflect deterministic evaluation of personnel profiles, active assignments, and campus proximity.
-            </p>
           </Card>
         </div>
 
         <div className="min-w-0">
           {selected ? (
             <>
-              <Card className="rounded-lg border-border p-5 shadow-xs">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+              <Card className="rounded-lg border-border p-4 shadow-none">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-foreground">{selected.title}</h2>
+                      <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary">
+                        {selected.id}
+                      </span>
+                      <h2 className="text-base font-semibold text-foreground">{selected.title}</h2>
                       <PriorityBadge priority={selected.priority} />
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {selected.id} · {selected.category}
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {selected.category} · {selected.building}, {selected.location}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={selected.status} />
+                    <SlaBadge sla={getSlaInfo(selected)} />
                     {topEligible && (
                       <Button
                         size="sm"
+                        className="h-8 text-xs"
                         onClick={() => assignPersonnel(selected.id, topEligible.personnel.id, "recommended")}
                       >
-                        <Sparkles /> Assign Top Match ({topEligible.personnel.name.split(" ")[0]})
+                        <Sparkles className="h-3.5 w-3.5" /> Assign Top Match ({topEligible.personnel.name.split(" ")[0]})
                       </Button>
                     )}
                   </div>
                 </div>
-                <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Required Skills / Category</p>
-                    <p className="mt-1 text-sm font-medium text-foreground">{selected.category}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Issue Location</p>
-                    <p className="mt-1 text-sm font-medium text-foreground">
-                      {selected.building} · {selected.location}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Target SLA</p>
-                    <div className="mt-1">
-                      <SlaBadge sla={getSlaInfo(selected)} />
-                    </div>
-                  </div>
-                </div>
               </Card>
 
-              <div className="mt-5">
-                <SectionHeading
-                  title="Recommended Maintenance Personnel"
-                  detail="Ranked by composite match percentage; highest eligible candidate appears first"
-                />
+              <div className="mt-4 mb-3 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">Recommended Maintenance Personnel</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Click any technician below to bring their full 5-factor breakdown to the top.
+                  </p>
+                </div>
               </div>
               {matches.length === 0 ? (
                 <EmptyState
                   title="No personnel available"
                   detail="Add a team member to generate a recommendation."
                 />
-              ) : (
-                <div className="space-y-3">
-                  {matches.map((match, index) => (
-                    <MatchScoreCard
-                      key={match.personnel.id}
-                      match={match}
-                      rank={index + 1}
-                      reportId={selected.id}
-                      onAssign={() => assignPersonnel(selected.id, match.personnel.id, "recommended")}
-                    />
-                  ))}
-                </div>
-              )}
+              ) : (() => {
+                const focusedMatch =
+                  matches.find((match) => match.personnel.id === inspectedPersonnelId) ?? matches[0];
+                const focusedRank = focusedMatch ? matches.indexOf(focusedMatch) + 1 : 1;
+                const otherMatches = matches.filter((match) => match.personnel.id !== focusedMatch?.personnel.id);
+                return (
+                  <div className="space-y-2.5">
+                    {focusedMatch && (
+                      <MatchScoreCard
+                        key={focusedMatch.personnel.id}
+                        match={focusedMatch}
+                        rank={focusedRank}
+                        expanded
+                        reportId={selected.id}
+                        onAssign={() => assignPersonnel(selected.id, focusedMatch.personnel.id, "recommended")}
+                      />
+                    )}
+                    {otherMatches.map((match) => {
+                      const rank = matches.indexOf(match) + 1;
+                      return (
+                        <MatchScoreCard
+                          key={match.personnel.id}
+                          match={match}
+                          rank={rank}
+                          expanded={false}
+                          reportId={selected.id}
+                          onSelect={() => setInspectedPersonnelId(match.personnel.id)}
+                          onAssign={() => assignPersonnel(selected.id, match.personnel.id, "recommended")}
+                        />
+                      );
+                    })}
+                  </div>
+                );
+              })()}
               {selected.assignedPersonnelId && (
                 <p className="mt-3 text-xs text-muted-foreground">
                   This issue already has an assignee. Choosing a recommendation will reassign the task and log the new
@@ -951,6 +1022,7 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
         </div>
       </div>
     </FacilityShell>
+    </RoleGuard>
   );
 }
 
@@ -979,14 +1051,22 @@ function timelineIndex(status: IssueStatus): number {
 export function IssueDetailPage({ issueId }: { issueId: string }) {
   const { state, assignPersonnel, updateStatus, reopenReport, updateReport, addProgressNote, addFeedback } =
     useFacilityCare();
+  const navigate = useNavigate();
   const report = state.reports.find((item) => item.id === issueId);
   const user = currentUser(state);
   const assigned = report ? state.personnel.find((person) => person.id === report.assignedPersonnelId) : undefined;
-  const allowed =
+  const allowed = Boolean(
     state.role === "admin" ||
-    state.role === "sys_admin" ||
-    (state.role === "maintenance" && user.personnelId === report?.assignedPersonnelId) ||
-    (report && report.reportedById === user.id);
+      state.role === "sys_admin" ||
+      (state.role === "maintenance" && user.personnelId === report?.assignedPersonnelId) ||
+      (report && report.reportedById === user.id),
+  );
+
+  useEffect(() => {
+    if (report && !allowed && state.isAuthenticated) {
+      navigate({ to: "/", replace: true });
+    }
+  }, [report, allowed, state.isAuthenticated, navigate]);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState("");
   const [resolution, setResolution] = useState(report?.resolution ?? "");
@@ -995,6 +1075,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   const [manualPersonnel, setManualPersonnel] = useState(report?.assignedPersonnelId ?? "");
   const [reopenReason, setReopenReason] = useState("");
   const [reopenOpen, setReopenOpen] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
   const weights = state.settings.matchingWeights ?? defaultMatchingWeights;
   const matches = useMemo(
@@ -1023,22 +1104,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
       </FacilityShell>
     );
   }
-  if (!allowed) {
-    return (
-      <FacilityShell>
-        <PageHeader title="Report details" description="This report is outside your current role's access." />
-        <EmptyState
-          title="Report not available"
-          detail="Switch to the submitting reporter, assigned maintenance person, or administrator to view this report."
-          action={
-            <Button asChild>
-              <Link to="/">Return to dashboard</Link>
-            </Button>
-          }
-        />
-      </FacilityShell>
-    );
-  }
+  if (!allowed) return null;
 
   const sla = getSlaInfo(report);
   const canUpdateStatus = isAdmin || isAssignedPersonnel;
@@ -1102,7 +1168,11 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.9fr)]">
         <div className="space-y-5">
           <Card className="rounded-lg border-border p-5 shadow-xs">
-            <SectionHeading title="Issue Details" detail="Report information, SLA window, and assignment" />
+            <SectionHeading title="Issue Details" detail="Complete report information, SLA window, and attachment" />
+            <div className="mb-4 rounded-md border border-border/70 bg-muted/30 p-3.5">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Description</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-foreground">{report.description}</p>
+            </div>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs text-muted-foreground">Category</p>
@@ -1137,6 +1207,16 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                   </p>
                 )}
               </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Submitted</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{formatDate(report.submittedAt, true)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Last updated</p>
+                <p className="mt-1 text-sm font-medium text-foreground">
+                  {formatDate(report.timeline[report.timeline.length - 1]?.at ?? report.submittedAt, true)}
+                </p>
+              </div>
             </div>
             {report.status !== "Rejected" && (
               <div className="mt-4 border-t border-border pt-4">
@@ -1147,16 +1227,40 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                 <Progress value={sla.progressPercent} className="h-1.5" aria-label="SLA progress" />
               </div>
             )}
-            {report.image && (
-              <div className="mt-5 border-t border-border pt-4">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Attached image</p>
-                <img
-                  src={report.image}
-                  alt="Issue attachment"
-                  className="max-h-72 w-full rounded-md border border-border object-contain"
-                />
+            <div className="mt-5 border-t border-border pt-4">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Attached photo</p>
+                {report.image && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setLightboxPhoto(report.image)}
+                  >
+                    <Maximize2 className="mr-1 h-3 w-3" /> View full size
+                  </Button>
+                )}
               </div>
-            )}
+              {report.image ? (
+                <button
+                  type="button"
+                  onClick={() => setLightboxPhoto(report.image)}
+                  className="group relative block w-full overflow-hidden rounded-md border border-border bg-muted/20 text-left focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <img
+                    src={report.image}
+                    alt="Issue attachment"
+                    className="max-h-96 w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+                  />
+                </button>
+              ) : (
+                <div className="flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/20 px-3 py-4 text-xs text-muted-foreground">
+                  <ImageIcon className="h-4 w-4 shrink-0 opacity-70" />
+                  <span>No photo attached to this report.</span>
+                </div>
+              )}
+            </div>
           </Card>
 
           <Card className="rounded-lg border-border p-5 shadow-xs">
@@ -1249,11 +1353,17 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                     </div>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.text}</p>
                     {item.photo && (
-                      <img
-                        src={item.photo}
-                        alt="Maintenance progress photo"
-                        className="mt-3 max-h-60 rounded-md border border-border object-contain"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => setLightboxPhoto(item.photo ?? null)}
+                        className="mt-3 block overflow-hidden rounded-md border border-border bg-muted/20 focus:outline-none focus:ring-2 focus:ring-ring"
+                      >
+                        <img
+                          src={item.photo}
+                          alt="Maintenance progress photo"
+                          className="max-h-60 object-contain"
+                        />
+                      </button>
                     )}
                   </div>
                 ))}
@@ -1553,6 +1663,24 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={Boolean(lightboxPhoto)} onOpenChange={(open) => !open && setLightboxPhoto(null)}>
+        <DialogContent className="max-w-3xl p-3 sm:p-4">
+          <DialogHeader>
+            <DialogTitle className="text-sm">Attached photo — {report.id}</DialogTitle>
+            <DialogDescription className="text-xs">{report.title}</DialogDescription>
+          </DialogHeader>
+          {lightboxPhoto && (
+            <div className="overflow-hidden rounded-md border border-border bg-muted/20">
+              <img
+                src={lightboxPhoto}
+                alt={`Full-size photo for ${report.id}`}
+                className="max-h-[75vh] w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </FacilityShell>
   );
 }
@@ -1564,23 +1692,6 @@ export function IssueAssignmentsPage() {
   const { state, updateStatus } = useFacilityCare();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"Assigned" | "In Progress" | "all">("all");
-
-  if (state.role !== "admin") {
-    return (
-      <FacilityShell>
-        <PageHeader title="Issue Assignments" description="Assignment tracking is available to facility administrators." />
-        <EmptyState
-          title="Facility Administrator access required"
-          detail="Switch to the facility administrator role to manage issue assignments."
-          action={
-            <Button asChild>
-              <Link to="/">Return to dashboard</Link>
-            </Button>
-          }
-        />
-      </FacilityShell>
-    );
-  }
 
   const assignedReports = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -1611,6 +1722,7 @@ export function IssueAssignmentsPage() {
   }), [state.reports]);
 
   return (
+    <RoleGuard allowed={["admin"]}>
     <FacilityShell>
       <PageHeader
         eyebrow="Assignment tracking"
@@ -1792,5 +1904,6 @@ export function IssueAssignmentsPage() {
         </div>
       )}
     </FacilityShell>
+    </RoleGuard>
   );
 }

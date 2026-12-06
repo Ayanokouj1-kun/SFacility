@@ -67,53 +67,53 @@
 }
 
 /*
- * SmartFacility Design System Palette (OKLCH calibrated to institutional slate & #2563EB blue)
+ * SmartFacility Design System Palette (Refined Indigo-Slate & Emerald/Amber/Rose accents)
  */
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.984 0.003 247.858); /* #F8FAFC */
-  --foreground: oklch(0.208 0.042 265.755); /* #0F172A */
-  --card: oklch(1 0 0); /* #FFFFFF */
-  --card-foreground: oklch(0.208 0.042 265.755);
+  --radius: 0.55rem;
+  --background: oklch(0.985 0.004 255);
+  --foreground: oklch(0.195 0.042 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.195 0.042 265);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.042 265.755);
-  --primary: oklch(0.546 0.245 262.881); /* #2563EB */
-  --primary-hover: oklch(0.488 0.243 264.376); /* #1D4ED8 */
-  --primary-foreground: oklch(0.99 0.002 247.858);
-  --secondary: oklch(0.962 0.012 254.09);
-  --secondary-foreground: oklch(0.279 0.041 260.031);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417); /* #64748B */
-  --accent: oklch(0.955 0.018 258.3);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325); /* #DC2626 */
-  --destructive-foreground: oklch(0.99 0.002 247.858);
-  --border: oklch(0.922 0.013 255.508); /* #E2E8F0 */
-  --input: oklch(0.922 0.013 255.508);
-  --ring: oklch(0.546 0.245 262.881);
-  --chart-1: oklch(0.546 0.245 262.881); /* Primary Blue #2563EB */
-  --chart-2: oklch(0.627 0.194 149.214); /* Success Green #16A34A */
-  --chart-3: oklch(0.769 0.188 70.08); /* Warning Amber #F59E0B */
-  --chart-4: oklch(0.685 0.169 237.323); /* Info Sky #0EA5E9 */
-  --chart-5: oklch(0.585 0.233 277.117); /* Indigo */
-  --sidebar: oklch(1 0 0); /* #FFFFFF */
-  --sidebar-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.99 0.002 247.858);
-  --sidebar-accent: oklch(0.955 0.022 258.5);
-  --sidebar-accent-foreground: oklch(0.488 0.243 264.376);
-  --sidebar-border: oklch(0.922 0.013 255.508);
-  --sidebar-ring: oklch(0.546 0.245 262.881);
-  --status-pending: oklch(0.955 0.062 84);
-  --status-pending-foreground: oklch(0.47 0.135 64);
-  --status-assigned: oklch(0.942 0.046 242);
-  --status-assigned-foreground: oklch(0.45 0.148 242);
-  --status-progress: oklch(0.938 0.048 263);
-  --status-progress-foreground: oklch(0.46 0.18 263);
-  --status-resolved: oklch(0.944 0.056 150);
-  --status-resolved-foreground: oklch(0.41 0.145 149);
-  --status-rejected: oklch(0.942 0.052 24);
-  --status-rejected-foreground: oklch(0.50 0.195 27);
+  --popover-foreground: oklch(0.195 0.042 265);
+  --primary: oklch(0.525 0.238 266);
+  --primary-hover: oklch(0.468 0.238 266);
+  --primary-foreground: oklch(0.99 0.002 255);
+  --secondary: oklch(0.955 0.018 262);
+  --secondary-foreground: oklch(0.285 0.055 264);
+  --muted: oklch(0.964 0.008 255);
+  --muted-foreground: oklch(0.52 0.042 258);
+  --accent: oklch(0.948 0.024 264);
+  --accent-foreground: oklch(0.205 0.045 265);
+  --destructive: oklch(0.577 0.235 25);
+  --destructive-foreground: oklch(0.99 0.002 255);
+  --border: oklch(0.916 0.014 258);
+  --input: oklch(0.916 0.014 258);
+  --ring: oklch(0.525 0.238 266);
+  --chart-1: oklch(0.545 0.235 266); /* Indigo */
+  --chart-2: oklch(0.64 0.195 155);  /* Emerald */
+  --chart-3: oklch(0.76 0.175 72);   /* Amber */
+  --chart-4: oklch(0.66 0.175 230);  /* Sky */
+  --chart-5: oklch(0.60 0.22 300);   /* Violet */
+  --sidebar: oklch(0.996 0.002 255);
+  --sidebar-foreground: oklch(0.205 0.042 265);
+  --sidebar-primary: oklch(0.525 0.238 266);
+  --sidebar-primary-foreground: oklch(0.99 0.002 255);
+  --sidebar-accent: oklch(0.948 0.028 264);
+  --sidebar-accent-foreground: oklch(0.468 0.238 266);
+  --sidebar-border: oklch(0.918 0.014 258);
+  --sidebar-ring: oklch(0.525 0.238 266);
+  --status-pending: oklch(0.956 0.064 84);
+  --status-pending-foreground: oklch(0.455 0.14 62);
+  --status-assigned: oklch(0.942 0.05 240);
+  --status-assigned-foreground: oklch(0.44 0.155 242);
+  --status-progress: oklch(0.938 0.056 276);
+  --status-progress-foreground: oklch(0.45 0.185 274);
+  --status-resolved: oklch(0.944 0.062 154);
+  --status-resolved-foreground: oklch(0.39 0.15 152);
+  --status-rejected: oklch(0.942 0.058 22);
+  --status-rejected-foreground: oklch(0.49 0.198 25);
 }
 
 .dark {

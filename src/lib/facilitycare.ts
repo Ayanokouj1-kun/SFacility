@@ -23,7 +23,7 @@ export const roles = [
 ] as const;
 export const availabilityValues = ["Available", "Busy", "Unavailable"] as const;
 
-export type IssueCategory = (typeof issueCategories)[number];
+export type IssueCategory = (typeof issueCategories)[number] | (string & {});
 export type Priority = (typeof priorities)[number];
 export type IssueStatus = (typeof issueStatuses)[number];
 export type Role = (typeof roles)[number];
@@ -196,6 +196,7 @@ export interface FacilityState {
     emailNotifications: boolean;
     urgentAlerts: boolean;
     enabledCategories: IssueCategory[];
+    customCategories?: string[];
     matchingWeights?: MatchingWeights;
   };
 }
@@ -348,8 +349,8 @@ export const demoReports: IssueReport[] = [
     location: "Room 204",
     priority: "Urgent",
     status: "Pending",
-    reportedById: "USR-003",
-    reportedBy: "Alejandra Cruz",
+    reportedById: "USR-010",
+    reportedBy: "Reporter 01",
     reporterRole: "student",
     submittedAt: "2026-11-26T08:45:00.000Z",
     assignedPersonnelId: null,
@@ -365,8 +366,8 @@ export const demoReports: IssueReport[] = [
     location: "Comfort Room",
     priority: "Medium",
     status: "Assigned",
-    reportedById: "USR-004",
-    reportedBy: "Maria Santos",
+    reportedById: "USR-011",
+    reportedBy: "Reporter 02",
     reporterRole: "staff",
     submittedAt: "2026-11-25T07:25:00.000Z",
     assignedPersonnelId: "PER-004",
@@ -382,8 +383,8 @@ export const demoReports: IssueReport[] = [
     location: "Room 102",
     priority: "Low",
     status: "Resolved",
-    reportedById: "USR-003",
-    reportedBy: "Alejandra Cruz",
+    reportedById: "USR-010",
+    reportedBy: "Reporter 01",
     reporterRole: "student",
     submittedAt: "2026-11-22T06:45:00.000Z",
     assignedPersonnelId: "PER-007",
@@ -399,8 +400,8 @@ export const demoReports: IssueReport[] = [
     location: "Room 301",
     priority: "High",
     status: "In Progress",
-    reportedById: "USR-004",
-    reportedBy: "Maria Santos",
+    reportedById: "USR-011",
+    reportedBy: "Reporter 02",
     reporterRole: "staff",
     submittedAt: "2026-11-21T05:50:00.000Z",
     assignedPersonnelId: "PER-005",
@@ -416,8 +417,8 @@ export const demoReports: IssueReport[] = [
     location: "Room 205",
     priority: "High",
     status: "Pending",
-    reportedById: "USR-004",
-    reportedBy: "Maria Santos",
+    reportedById: "USR-011",
+    reportedBy: "Reporter 02",
     reporterRole: "staff",
     submittedAt: "2026-11-20T10:05:00.000Z",
     assignedPersonnelId: null,
@@ -433,8 +434,8 @@ export const demoReports: IssueReport[] = [
     location: "Computer Lab 1",
     priority: "Medium",
     status: "Assigned",
-    reportedById: "USR-003",
-    reportedBy: "Alejandra Cruz",
+    reportedById: "USR-010",
+    reportedBy: "Reporter 01",
     reporterRole: "student",
     submittedAt: "2026-11-19T07:30:00.000Z",
     assignedPersonnelId: "PER-006",
@@ -450,8 +451,8 @@ export const demoReports: IssueReport[] = [
     location: "Room 105",
     priority: "High",
     status: "In Progress",
-    reportedById: "USR-004",
-    reportedBy: "Maria Santos",
+    reportedById: "USR-011",
+    reportedBy: "Reporter 02",
     reporterRole: "staff",
     submittedAt: "2026-11-18T11:40:00.000Z",
     assignedPersonnelId: "PER-001",
@@ -467,8 +468,8 @@ export const demoReports: IssueReport[] = [
     location: "Wash area",
     priority: "Medium",
     status: "Pending",
-    reportedById: "USR-003",
-    reportedBy: "Alejandra Cruz",
+    reportedById: "USR-010",
+    reportedBy: "Reporter 01",
     reporterRole: "student",
     submittedAt: "2026-11-17T09:20:00.000Z",
     assignedPersonnelId: null,
@@ -480,11 +481,17 @@ export const demoReports: IssueReport[] = [
 export const demoUsers: DemoUser[] = [
   { id: "USR-000", username: "sysadmin", password: "sysadmin", name: "System Administrator", email: "sysadmin@smartfacility.edu", role: "sys_admin", active: true, personnelId: null },
   { id: "USR-001", username: "admin", password: "admin", name: "Facility Administrator", email: "admin@smartfacility.edu", role: "admin", active: true, personnelId: null },
-  { id: "USR-002", username: "juan.delacruz", password: "juan.delacruz", name: "Juan Dela Cruz", email: "juan.delacruz@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-001" },
-  { id: "USR-003", username: "alejandra.cruz", password: "alejandra.cruz", name: "Alejandra Cruz", email: "alejandra.cruz@smartfacility.edu", role: "reporter", active: true, personnelId: null },
-  { id: "USR-004", username: "maria.santos", password: "maria.santos", name: "Maria Santos", email: "maria.santos@smartfacility.edu", role: "reporter", active: true, personnelId: null },
-  { id: "USR-005", username: "pedro.santos", password: "pedro.santos", name: "Pedro Santos", email: "pedro.santos@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-002" },
-  { id: "USR-006", username: "ana.villanueva", password: "ana.villanueva", name: "Ana Villanueva", email: "ana.villanueva@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-004" },
+  { id: "USR-002", username: "maintenance", password: "maintenance", name: "Juan Dela Cruz", email: "maintenance@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-001" },
+  { id: "USR-003", username: "maintenance01", password: "maintenance01", name: "Pedro Santos", email: "maintenance01@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-002" },
+  { id: "USR-004", username: "maintenance02", password: "maintenance02", name: "Mark Reyes", email: "maintenance02@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-003" },
+  { id: "USR-005", username: "maintenance03", password: "maintenance03", name: "Ana Villanueva", email: "maintenance03@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-004" },
+  { id: "USR-006", username: "maintenance04", password: "maintenance04", name: "Carlo Mendoza", email: "maintenance04@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-005" },
+  { id: "USR-007", username: "maintenance05", password: "maintenance05", name: "Liza Ramos", email: "maintenance05@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-006" },
+  { id: "USR-008", username: "maintenance06", password: "maintenance06", name: "Ramon Garcia", email: "maintenance06@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-007" },
+  { id: "USR-009", username: "maintenance07", password: "maintenance07", name: "Grace Flores", email: "maintenance07@smartfacility.edu", role: "maintenance", active: true, personnelId: "PER-008" },
+  { id: "USR-010", username: "reporter01", password: "reporter01", name: "Reporter 01", email: "reporter01@smartfacility.edu", role: "reporter", active: true, personnelId: null },
+  { id: "USR-011", username: "reporter02", password: "reporter02", name: "Reporter 02", email: "reporter02@smartfacility.edu", role: "reporter", active: true, personnelId: null },
+  { id: "USR-012", username: "reporter03", password: "reporter03", name: "Reporter 03", email: "reporter03@smartfacility.edu", role: "reporter", active: true, personnelId: null },
 ];
 
 export const demoLocations: SchoolLocation[] = [
@@ -505,9 +512,9 @@ export const demoNotifications: DemoNotification[] = [
 ];
 
 export const demoSystemLogs: SystemLogEntry[] = [
-  { id: "LOG-001", at: "2026-11-26T08:45:00.000Z", actor: "Alejandra Cruz", actorRole: "reporter", action: "Report Submitted", target: "FC-2026-008", details: "Broken electrical outlet (Urgent) in Building A, Room 204", category: "Report" },
+  { id: "LOG-001", at: "2026-11-26T08:45:00.000Z", actor: "Alejandra Cruz", actorRole: "student", action: "Report Submitted", target: "FC-2026-008", details: "Broken electrical outlet (Urgent) in Building A, Room 204", category: "Report" },
   { id: "LOG-002", at: "2026-11-25T11:15:00.000Z", actor: "Facility Administrator", actorRole: "admin", action: "Personnel Matched", target: "FC-2026-007", details: "Assigned Ana Villanueva (91% match score) via recommended matching", category: "Assignment" },
-  { id: "LOG-003", at: "2026-11-25T11:00:00.000Z", actor: "Alejandra Cruz", actorRole: "reporter", action: "Feedback Submitted", target: "FC-2026-006", details: "Rated resolution 5/5 stars", category: "Report" },
+  { id: "LOG-003", at: "2026-11-25T11:00:00.000Z", actor: "Alejandra Cruz", actorRole: "student", action: "Feedback Submitted", target: "FC-2026-006", details: "Rated resolution 5/5 stars", category: "Report" },
   { id: "LOG-004", at: "2026-11-25T10:30:00.000Z", actor: "Ramon Garcia", actorRole: "maintenance", action: "Status Updated", target: "FC-2026-006", details: "Marked issue as Resolved", category: "Status" },
   { id: "LOG-005", at: "2026-11-24T16:45:00.000Z", actor: "Facility Administrator", actorRole: "admin", action: "Personnel Matched", target: "FC-2026-006", details: "Assigned Ramon Garcia (89% match score) via recommended matching", category: "Assignment" },
   { id: "LOG-006", at: "2026-11-18T17:40:00.000Z", actor: "Juan Dela Cruz", actorRole: "maintenance", action: "Status Updated", target: "FC-2026-002", details: "Acknowledged assignment and moved to In Progress", category: "Status" },
@@ -642,4 +649,194 @@ export function currentUser(state: FacilityState): DemoUser {
     active: true,
     personnelId: null,
   };
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/i;
+
+export function nextUserId(users: DemoUser[]): string {
+  const max = users.reduce((highest, user) => {
+    const match = /^USR-(\d+)$/.exec(user.id);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  return `USR-${String(max + 1).padStart(3, "0")}`;
+}
+
+export function normalizeAccount(user: DemoUser): DemoUser {
+  const username = (user.username?.trim() ?? "").toLowerCase();
+  return {
+    ...user,
+    id: user.id.trim(),
+    username,
+    password: user.password ?? "",
+    name: user.name.trim().replace(/\s+/g, " "),
+    email: user.email.trim().toLowerCase(),
+    active: Boolean(user.active),
+    personnelId: user.role === "maintenance" ? user.personnelId : null,
+    avatarUrl: user.avatarUrl ?? null,
+  };
+}
+
+export function reporterAffiliation(role: Role): "student" | "staff" {
+  return role === "staff" ? "staff" : "student";
+}
+
+const OPEN_ASSIGNMENT_STATUSES = new Set<IssueStatus>(["Pending", "Assigned", "In Progress"]);
+
+function personnelHasOpenWork(
+  personnelId: string | null,
+  reports: { assignedPersonnelId: string | null; status: IssueStatus }[] | undefined,
+): boolean {
+  if (!personnelId || !reports) return false;
+  return reports.some(
+    (report) => report.assignedPersonnelId === personnelId && OPEN_ASSIGNMENT_STATUSES.has(report.status),
+  );
+}
+
+export function accountSaveError(
+  draft: DemoUser,
+  snapshot: {
+    users: DemoUser[];
+    personnel: { id: string }[];
+    currentUserId: string | null;
+    reports?: { assignedPersonnelId: string | null; status: IssueStatus }[];
+  },
+): string | null {
+  const user = normalizeAccount(draft);
+  const previous = snapshot.users.find((entry) => entry.id === user.id);
+  if (user.name.length < 2) return "Full name must be at least 2 characters.";
+  if (!user.username || !USERNAME_PATTERN.test(user.username)) {
+    return "Username must be 3–32 characters and use letters, numbers, dots, underscores, or hyphens.";
+  }
+  if (!EMAIL_PATTERN.test(user.email)) return "Enter a valid email address.";
+  if (!previous && !draft.password?.trim()) return "Password is required for a new account.";
+  if ((user.password ?? "").trim().length < 4) return "Password must be at least 4 characters.";
+  if (!roles.includes(user.role)) return "Choose a valid account role.";
+
+  const usernameTaken = snapshot.users.some(
+    (entry) => entry.id !== user.id && (entry.username ?? "").trim().toLowerCase() === user.username,
+  );
+  if (usernameTaken) return "That username is already in use.";
+
+  const emailTaken = snapshot.users.some(
+    (entry) => entry.id !== user.id && entry.email.trim().toLowerCase() === user.email,
+  );
+  if (emailTaken) return "That email is already in use.";
+
+  if (user.role === "maintenance") {
+    if (!user.personnelId) return "Maintenance accounts must be linked to a personnel record.";
+    if (!snapshot.personnel.some((person) => person.id === user.personnelId)) return "Select a valid personnel record.";
+    const alreadyLinked = snapshot.users.some((entry) => entry.id !== user.id && entry.personnelId === user.personnelId);
+    if (alreadyLinked) return "That personnel record is already linked to another account.";
+  }
+
+  const releasingPersonnelId =
+    previous?.role === "maintenance" &&
+    previous.personnelId &&
+    (user.role !== "maintenance" || !user.active || user.personnelId !== previous.personnelId)
+      ? previous.personnelId
+      : null;
+  if (personnelHasOpenWork(releasingPersonnelId, snapshot.reports)) {
+    return "Reassign this technician's open work orders before changing or deactivating the account.";
+  }
+
+  const activeSysAdmins = snapshot.users.filter((entry) => {
+    if (entry.id === user.id) return user.role === "sys_admin" && user.active;
+    return entry.role === "sys_admin" && entry.active;
+  }).length;
+  if (activeSysAdmins < 1) return "At least one active system administrator account is required.";
+  if (snapshot.currentUserId === user.id && !user.active) {
+    return "You cannot deactivate the account you are signed in with.";
+  }
+  if (snapshot.currentUserId === user.id && previous && previous.role !== user.role) {
+    return "You cannot change the role of the account you are signed in with.";
+  }
+  return null;
+}
+
+export function accountDeleteError(
+  userId: string,
+  snapshot: {
+    users: DemoUser[];
+    currentUserId: string | null;
+    reports?: { assignedPersonnelId: string | null; status: IssueStatus }[];
+  },
+): string | null {
+  const target = snapshot.users.find((entry) => entry.id === userId);
+  if (!target) return "Account not found.";
+  if (snapshot.currentUserId === userId) {
+    return "You cannot delete the account you are signed in with.";
+  }
+  if (target.role === "maintenance" && personnelHasOpenWork(target.personnelId, snapshot.reports)) {
+    return "Reassign this technician's open work orders before deleting the account.";
+  }
+  if (target.role === "sys_admin") {
+    const remainingActiveSysAdmins = snapshot.users.filter(
+      (entry) => entry.id !== userId && entry.role === "sys_admin" && entry.active,
+    ).length;
+    if (remainingActiveSysAdmins < 1) {
+      return "At least one active system administrator account is required.";
+    }
+  }
+  return null;
+}
+
+export function findLoginAccount(users: DemoUser[], identifier: string): DemoUser | undefined {
+  const normalized = identifier.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return users.find((user) => {
+    const username = user.username?.trim().toLowerCase() ?? "";
+    const email = user.email.trim().toLowerCase();
+    return username === normalized || email === normalized;
+  });
+}
+
+export function loginFailure(user: DemoUser | undefined, password: string): string | null {
+  if (!user || (user.password ?? "") !== password) return "Invalid credentials";
+  if (!user.active) return "This account is inactive. Ask a system administrator to reactivate it.";
+  return null;
+}
+
+const retiredSeedUsernames = new Set([
+  "juan.delacruz",
+  "alejandra.cruz",
+  "maria.santos",
+  "pedro.santos",
+  "ana.villanueva",
+]);
+
+export function mergeSavedUsers(seedUsers: DemoUser[], savedUsers: DemoUser[] | undefined): DemoUser[] {
+  const activeSaved = (savedUsers ?? []).filter(
+    (user) => !retiredSeedUsernames.has((user.username ?? "").trim().toLowerCase()),
+  );
+  const savedById = new Map(activeSaved.map((user) => [user.id, user]));
+  const mergedSeed = seedUsers.map((seedUser) => {
+    const savedUser = savedById.get(seedUser.id);
+    if (!savedUser) return seedUser;
+    return normalizeAccount({
+      ...seedUser,
+      ...savedUser,
+      id: seedUser.id,
+      username: savedUser.username?.trim() || seedUser.username || "",
+      password: savedUser.password || seedUser.password || "",
+      name: savedUser.name?.trim() || seedUser.name,
+      email: savedUser.email?.trim() || seedUser.email,
+      role: savedUser.role === "reporter" && (seedUser.role === "student" || seedUser.role === "staff") && (savedUser.email.trim().toLowerCase() === seedUser.email.toLowerCase() || !savedUser.email.trim())
+        ? seedUser.role
+        : roles.includes(savedUser.role) ? savedUser.role : seedUser.role,
+      active: typeof savedUser.active === "boolean" ? savedUser.active : seedUser.active,
+      personnelId: savedUser.personnelId ?? seedUser.personnelId,
+      avatarUrl: savedUser.avatarUrl ?? seedUser.avatarUrl ?? null,
+    });
+  });
+  const custom = activeSaved
+    .filter((user) => user.id && !seedUsers.some((seedUser) => seedUser.id === user.id))
+    .map((user) => normalizeAccount({
+      ...user,
+      username: user.username?.trim() || user.email.split("@")[0] || user.id,
+      password: user.password ?? "",
+      personnelId: user.personnelId ?? null,
+      avatarUrl: user.avatarUrl ?? null,
+    }));
+  return [...mergedSeed, ...custom];
 }

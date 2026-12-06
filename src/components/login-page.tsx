@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFacilityCare } from "@/context/facilitycare-store";
+import { findLoginAccount, loginFailure } from "@/lib/facilitycare";
 import { toast } from "sonner";
 
 export function LoginPage() {
@@ -45,22 +46,11 @@ export function LoginPage() {
 
     setIsLoading(true);
 
-    const match = state.users.find((u) => {
-      if (!u.active) return false;
-      const emailPrefix = u.email.split("@")[0]?.toLowerCase() ?? "";
-      const usernameMatch =
-        u.username?.trim().toLowerCase() === normalized ||
-        emailPrefix === normalized ||
-        u.email.trim().toLowerCase() === normalized ||
-        u.name.trim().toLowerCase() === normalized;
-      if (!usernameMatch) return false;
-      if (u.password && u.password !== password) return false;
-      return true;
-    });
-
-    if (!match) {
+    const match = findLoginAccount(state.users, normalized);
+    const failure = loginFailure(match, password);
+    if (failure || !match) {
       setIsLoading(false);
-      toast.error("Invalid credentials or account inactive");
+      toast.error(failure ?? "Invalid credentials");
       return;
     }
 

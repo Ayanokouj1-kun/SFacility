@@ -85,7 +85,6 @@ const facilityAdminSections: NavSection[] = [
       { label: "Issue Reports", to: "/issues", icon: ClipboardList },
       { label: "Issue Assignments", to: "/assignments", icon: GitBranch },
       { label: "Matching Results", to: "/matching", icon: Sparkles },
-      { label: "Maintenance Tracking", to: "/tasks", icon: GitCompareArrows },
     ],
   },
   {
@@ -148,13 +147,30 @@ export function roleDisplayLabel(role: Role): string {
       return "Facility Administrator";
     case "maintenance":
       return "Maintenance Personnel";
-    case "reporter":
     case "student":
+      return "Student";
     case "staff":
-      return "Reporter (Student / Faculty / Staff)";
+      return "Faculty / Staff";
+    case "reporter":
+      return "Reporter";
     default:
       return "Reporter";
   }
+}
+
+export function RoleGuard({ allowed, children }: { allowed: Role[]; children: ReactNode }) {
+  const { state } = useFacilityCare();
+  const navigate = useNavigate();
+  const isAllowed = allowed.includes(state.role);
+
+  useEffect(() => {
+    if (!isAllowed && state.isAuthenticated) {
+      navigate({ to: "/", replace: true });
+    }
+  }, [isAllowed, state.isAuthenticated, navigate]);
+
+  if (!isAllowed) return null;
+  return <>{children}</>;
 }
 
 export function FacilityShell({ children }: { children: ReactNode }) {

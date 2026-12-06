@@ -38,7 +38,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { FacilityShell, roleDisplayLabel } from "@/components/facility-shell";
+import { FacilityShell, RoleGuard, roleDisplayLabel } from "@/components/facility-shell";
 import { EmptyState, MetricCard, PageHeader, PersonAvatar, PriorityBadge, SectionHeading, StatusBadge } from "@/components/facility-ui";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -51,28 +51,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useFacilityCare } from "@/context/facilitycare-store";
-import { currentUser, formatDate, getSlaInfo, initials, issueCategories, type Availability, type DemoUser, type FacilityState, type Personnel, type Role, type SchoolLocation } from "@/lib/facilitycare";
+import { currentUser, formatDate, getSlaInfo, initials, issueCategories, nextUserId, type Availability, type DemoUser, type FacilityState, type Personnel, type Role, type SchoolLocation } from "@/lib/facilitycare";
 import { toast } from "sonner";
 
 const chartColors = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)", "var(--color-chart-5)"];
 const inputClass = "h-9";
 
-function AdminGate({ children, title }: { children: React.ReactNode; title: string }) {
-  const { state } = useFacilityCare();
-  if (state.role === "admin" || state.role === "sys_admin") return children;
-  return <FacilityShell><PageHeader title={title} description="This workspace is restricted to campus administrators." /><EmptyState title="Administrator Access Required" detail="Your current account role does not have administrative privileges. Sign in with an administrative account to access this management area." action={<Button asChild><Link to="/login">Switch Account</Link></Button>} /></FacilityShell>;
+function AdminGate({ children }: { children: React.ReactNode; title: string }) {
+  return <RoleGuard allowed={["admin", "sys_admin"]}>{children}</RoleGuard>;
 }
 
-function SysAdminGate({ children, title }: { children: React.ReactNode; title: string }) {
-  const { state } = useFacilityCare();
-  if (state.role === "sys_admin") return children;
-  return <FacilityShell><PageHeader title={title} description="This workspace is restricted to system administrators." /><EmptyState title="System Administrator Access Required" detail="Only system administrators can access this management area. Sign in with a system administrator account." action={<Button asChild><Link to="/login">Switch Account</Link></Button>} /></FacilityShell>;
+function SysAdminGate({ children }: { children: React.ReactNode; title: string }) {
+  return <RoleGuard allowed={["sys_admin"]}>{children}</RoleGuard>;
 }
 
-function FacilityAdminGate({ children, title }: { children: React.ReactNode; title: string }) {
-  const { state } = useFacilityCare();
-  if (state.role === "admin") return children;
-  return <FacilityShell><PageHeader title={title} description="This workspace is restricted to facility administrators." /><EmptyState title="Facility Administrator Access Required" detail="Only facility administrators can access issue operations. Sign in with a facility administrator account." action={<Button asChild><Link to="/login">Switch Account</Link></Button>} /></FacilityShell>;
+function FacilityAdminGate({ children }: { children: React.ReactNode; title: string }) {
+  return <RoleGuard allowed={["admin"]}>{children}</RoleGuard>;
 }
 
 interface PersonnelDraft {
@@ -99,10 +93,26 @@ function personnelToDraft(person: Personnel): PersonnelDraft {
 export function PersonnelPage() {
   const { state, savePersonnel, updateAvailability } = useFacilityCare();
   const [query, setQuery] = useState("");
+  const [availabilityFilter, setAvailabilityFilter] = useState<"all" | Availability>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState<PersonnelDraft>(emptyPersonnelDraft);
   const isAdmin = state.role === "admin" || state.role === "sys_admin";
-  const filtered = state.personnel.filter((person) => `${person.name} ${person.specialization} ${person.skills.join(" ")}`.toLowerCase().includes(query.toLowerCase()));
+  const filtered = state.personnel.filter((person) => {
+    const statusMatch = availabilityFilter === "all" || person.availability === availabilityFilter;
+    const textMatch = `${person.name} ${person.employeeId} ${person.specialization} ${person.baseLocation} ${person.skills.join(" ")}`
+      .toLowerCase()
+      .includes(query.toLowerCase());
+    return statusMatch && textMatch;
+  });
+  const counts = useMemo(
+    () => ({
+      all: state.personnel.length,
+      Available: state.personnel.filter((p) => p.availability === "Available").length,
+      Busy: state.personnel.filter((p) => p.availability === "Busy").length,
+      Unavailable: state.personnel.filter((p) => p.availability === "Unavailable").length,
+    }),
+    [state.personnel],
+  );
   const activeTasks = (personId: string) => state.reports.filter((report) => report.assignedPersonnelId === personId && report.status !== "Resolved" && report.status !== "Rejected").length;
   const openCreate = () => { setDraft(emptyPersonnelDraft); setDialogOpen(true); };
   const openEdit = (person: Personnel) => { setDraft(personnelToDraft(person)); setDialogOpen(true); };
@@ -125,18 +135,126 @@ export function PersonnelPage() {
     setDialogOpen(false);
   };
   return <SysAdminGate title="Maintenance personnel"><FacilityShell>
-    <PageHeader eyebrow="Campus maintenance team" title="Personnel" description="Review team skills, availability, and active workload." action={<Button size="sm" onClick={openCreate}><Plus /> Add personnel</Button>} />
-    <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"><Input className="h-9 sm:max-w-xs" placeholder="Search name, specialty, or skill" aria-label="Search personnel" value={query} onChange={(event) => setQuery(event.target.value)} /><p className="text-xs text-muted-foreground">{filtered.length} of {state.personnel.length} team members</p></div>
-    {filtered.length === 0 ? <Card className="rounded-lg border-border p-5 shadow-none"><EmptyState title="No personnel found" detail="Try another search or add a team member." action={<Button size="sm" onClick={openCreate}><Plus /> Add personnel</Button>} /></Card> : <div className="grid gap-3.5 md:grid-cols-2 2xl:grid-cols-3">{filtered.map((person) => {
-      const workload = activeTasks(person.id);
-      return <Card key={person.id} className="rounded-lg border-border p-4 shadow-none">
-        <div className="flex items-start justify-between gap-2.5"><div className="flex min-w-0 items-center gap-2.5"><PersonAvatar name={person.name} /><div className="min-w-0"><h2 className="truncate text-sm font-semibold text-foreground">{person.name}</h2><p className="truncate text-[11px] text-muted-foreground">{person.employeeId} · {person.specialization}</p></div></div><Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Edit ${person.name}`} onClick={() => openEdit(person)}><Edit3 className="h-3.5 w-3.5" /></Button></div>
-        <div className="mt-3 flex flex-wrap gap-1">{person.skills.map((skill) => <span key={skill} className="rounded-sm bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{skill}</span>)}</div>
-        <div className="mt-3 grid grid-cols-2 gap-3 border-y border-border py-2.5"><div><p className="text-[11px] text-muted-foreground">Active workload</p><p className="mt-0.5 text-xs font-semibold text-foreground">{workload} / {person.capacity} tasks</p></div><div><p className="text-[11px] text-muted-foreground">Availability</p>{isAdmin ? <Select value={person.availability} onValueChange={(value) => updateAvailability(person.id, value as Availability)}><SelectTrigger className="mt-0.5 h-7 w-full text-xs"><SelectValue /></SelectTrigger><SelectContent>{["Available", "Busy", "Unavailable"].map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent></Select> : <p className="mt-0.5 text-xs font-medium text-foreground">{person.availability}</p>}</div></div>
-        <div className="mt-2.5 space-y-0.5 text-[11px] text-muted-foreground"><p className="truncate">{person.email}</p><p>{person.phone}</p><p className="flex items-center gap-1"><MapPin className="h-3 w-3" />{person.baseLocation}</p></div>
-        <div className="mt-3 flex gap-2"><Button asChild variant="outline" className="h-7 flex-1 text-xs" size="sm"><Link to="/personnel/$personId" params={{ personId: person.id }}>View profile <ArrowRight /></Link></Button><Button asChild variant="ghost" className="h-7 text-xs" size="sm"><Link to="/tasks">Assigned tasks</Link></Button></div>
-      </Card>;
-    })}</div>}
+    <PageHeader title="Personnel" description="Manage maintenance technicians, skills, availability, and active task capacity." action={<Button size="sm" onClick={openCreate}><Plus /> Add personnel</Button>} />
+    <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      {(["all", "Available", "Busy", "Unavailable"] as const).map((item) => {
+        const active = availabilityFilter === item;
+        return (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setAvailabilityFilter(item)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              active
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            }`}
+          >
+            <span>{item === "all" ? "All" : item}</span>
+            <span className={`rounded-sm px-1.5 py-0.2 text-[10px] tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+              {counts[item]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+    <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <Input className="h-9 sm:max-w-xs" placeholder="Search name, ID, specialty, or skill..." aria-label="Search personnel" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <p className="text-xs text-muted-foreground">{filtered.length} of {state.personnel.length} technicians</p>
+    </div>
+    <Card className="overflow-hidden rounded-lg border-border shadow-none">
+      {filtered.length === 0 ? (
+        <div className="p-5">
+          <EmptyState title="No personnel found" detail="Try another search or add a team member." action={<Button size="sm" onClick={openCreate}><Plus /> Add personnel</Button>} />
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+            <thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-3.5 py-2.5 font-medium">Technician</th>
+                <th className="px-3.5 py-2.5 font-medium">Skills</th>
+                <th className="px-3.5 py-2.5 font-medium">Base Location</th>
+                <th className="px-3.5 py-2.5 font-medium">Workload</th>
+                <th className="px-3.5 py-2.5 font-medium">Availability</th>
+                <th className="px-3.5 py-2.5 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.map((person) => {
+                const workload = activeTasks(person.id);
+                const loadPct = Math.min(100, Math.round((workload / Math.max(1, person.capacity)) * 100));
+                return (
+                  <tr key={person.id} className="align-middle transition-colors hover:bg-muted/30">
+                    <td className="px-3.5 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <PersonAvatar name={person.name} size="small" />
+                        <div className="min-w-0">
+                          <Link to="/personnel/$personId" params={{ personId: person.id }} className="block truncate text-sm font-medium text-foreground hover:text-primary">
+                            {person.name}
+                          </Link>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            <span className="font-mono">{person.employeeId}</span> · {person.specialization}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="max-w-[220px] px-3.5 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        {person.skills.slice(0, 3).map((skill) => (
+                          <span key={skill} className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5 text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        {person.baseLocation}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="w-24 space-y-1">
+                        <div className="flex items-center justify-between text-[11px] tabular-nums">
+                          <span className="font-semibold text-foreground">{workload}/{person.capacity}</span>
+                          <span className="text-muted-foreground">{loadPct}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${loadPct}%` }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      {isAdmin ? (
+                        <Select value={person.availability} onValueChange={(value) => updateAvailability(person.id, value as Availability)}>
+                          <SelectTrigger className="h-7 w-28 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>{["Available", "Busy", "Unavailable"].map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="font-medium text-foreground">{person.availability}</span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                          <Link to="/personnel/$personId" params={{ personId: person.id }}>
+                            Profile <ArrowRight className="h-3 w-3" />
+                          </Link>
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Edit ${person.name}`} onClick={() => openEdit(person)}>
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[540px]"><DialogHeader><DialogTitle>{draft.id ? "Edit personnel" : "Add personnel"}</DialogTitle><DialogDescription>Maintain technician skills, availability, and contact details.</DialogDescription></DialogHeader>
       <form id="personnel-form" className="space-y-3" onSubmit={saveDraft}>
         <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="person-name" className="text-xs">Name</Label><Input id="person-name" className="h-8 text-xs" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-speciality" className="text-xs">Specialization</Label><Input id="person-speciality" className="h-8 text-xs" value={draft.specialization} onChange={(event) => setDraft({ ...draft, specialization: event.target.value })} placeholder="e.g. Electrician" /></div><div className="space-y-1"><Label htmlFor="person-employee" className="text-xs">Employee ID</Label><Input id="person-employee" className="h-8 font-mono text-xs" value={draft.employeeId} onChange={(event) => setDraft({ ...draft, employeeId: event.target.value })} placeholder="Generated if blank" /></div><div className="space-y-1"><Label htmlFor="person-email" className="text-xs">Email</Label><Input id="person-email" type="email" className="h-8 text-xs" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-phone" className="text-xs">Phone</Label><Input id="person-phone" className="h-8 text-xs" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-location" className="text-xs">Base location</Label><Input id="person-location" className="h-8 text-xs" value={draft.baseLocation} onChange={(event) => setDraft({ ...draft, baseLocation: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-skills" className="text-xs">Skills (comma separated)</Label><Input id="person-skills" className="h-8 text-xs" value={draft.skills} onChange={(event) => setDraft({ ...draft, skills: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-capacity" className="text-xs">Task capacity</Label><Input id="person-capacity" type="number" min="1" max="20" className="h-8 text-xs" value={draft.capacity} onChange={(event) => setDraft({ ...draft, capacity: event.target.value })} /></div></div>
@@ -573,15 +691,25 @@ export function AnalyticsPage() {
 
 interface UserDraft { id: string; username: string; password: string; name: string; email: string; role: Role; active: boolean; personnelId: string | null; avatarUrl: string | null; }
 
-const emptyUserDraft: UserDraft = { id: "", username: "", password: "", name: "", email: "", role: "reporter", active: true, personnelId: null, avatarUrl: null };
+const accountRoles: Role[] = ["sys_admin", "admin", "maintenance", "student", "staff"];
+const roleRank: Record<Role, number> = { sys_admin: 0, admin: 1, maintenance: 2, staff: 3, student: 4, reporter: 5 };
+
+const emptyUserDraft: UserDraft = { id: "", username: "", password: "", name: "", email: "", role: "student", active: true, personnelId: null, avatarUrl: null };
 
 export function UsersPage() {
-  const { state, saveUser } = useFacilityCare();
+  const { state, saveUser, deleteUser } = useFacilityCare();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState<UserDraft>(emptyUserDraft);
+  const [deletingUser, setDeletingUser] = useState<DemoUser | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const openDeleteDialog = (user: DemoUser) => {
+    setDeletingUser(user);
+    setDeleteConfirmText("");
+  };
 
   const filteredUsers = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -591,10 +719,12 @@ export function UsersPage() {
         !needle ||
         user.name.toLowerCase().includes(needle) ||
         user.email.toLowerCase().includes(needle) ||
-        (user.username ?? "").toLowerCase().includes(needle);
+        user.id.toLowerCase().includes(needle) ||
+        (user.username ?? "").toLowerCase().includes(needle) ||
+        (state.personnel.find((member) => member.id === user.personnelId)?.name.toLowerCase().includes(needle) ?? false);
       return roleMatch && textMatch;
-    });
-  }, [state.users, query, roleFilter]);
+    }).sort((left, right) => roleRank[left.role] - roleRank[right.role] || left.name.localeCompare(right.name));
+  }, [state.users, state.personnel, query, roleFilter]);
 
   const processAvatar = async (file: File) => {
     if (!file.type.startsWith("image/")) { toast.error("Only image files are supported."); return; }
@@ -608,7 +738,7 @@ export function UsersPage() {
     setDraft({
       id: user.id,
       username: user.username ?? user.email.split("@")[0] ?? "",
-      password: user.password ?? "",
+      password: "",
       name: user.name,
       email: user.email,
       role: user.role,
@@ -619,23 +749,29 @@ export function UsersPage() {
     setDialogOpen(true);
   };
   const openNew = () => { setDraft(emptyUserDraft); setDialogOpen(true); };
+  const linkedPersonnelIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const user of state.users) {
+      if (user.id !== draft.id && user.personnelId) ids.add(user.personnelId);
+    }
+    return ids;
+  }, [state.users, draft.id]);
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft.name.trim() || !draft.email.trim() || !draft.username.trim()) { toast.error("Name, username, and email are required."); return; }
-    if (!draft.id && !draft.password.trim()) { toast.error("Initial password is required for new accounts."); return; }
-    const id = draft.id || `USR-${String(state.users.length + 1).padStart(3, "0")}`;
-    saveUser({
-      id,
+    const existing = state.users.find((user) => user.id === draft.id);
+    const password = draft.password.trim() || existing?.password || "";
+    const saved = saveUser({
+      id: draft.id || nextUserId(state.users),
       username: draft.username.trim(),
-      password: draft.password.trim() || draft.username.trim(),
+      password,
       name: draft.name.trim(),
       email: draft.email.trim(),
       role: draft.role,
       active: draft.active,
-      personnelId: draft.personnelId,
+      personnelId: draft.role === "maintenance" ? draft.personnelId : null,
       avatarUrl: draft.avatarUrl,
     });
-    setDialogOpen(false);
+    if (saved) setDialogOpen(false);
   };
   return <SysAdminGate title="User management"><FacilityShell>
     <PageHeader eyebrow="Campus account directory" title="User Accounts" description="Manage student, faculty staff, administrator, and maintenance technician user accounts and login credentials." action={<Button size="sm" onClick={openNew}><Plus /> Add user account</Button>} />
@@ -657,7 +793,9 @@ export function UsersPage() {
             <SelectItem value="sys_admin">System Administrator</SelectItem>
             <SelectItem value="admin">Facility Administrator</SelectItem>
             <SelectItem value="maintenance">Maintenance Personnel</SelectItem>
-            <SelectItem value="reporter">Reporter</SelectItem>
+            <SelectItem value="student">Student</SelectItem>
+            <SelectItem value="staff">Faculty / Staff</SelectItem>
+            {state.users.some((user) => user.role === "reporter") && <SelectItem value="reporter">Reporter</SelectItem>}
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground whitespace-nowrap">{filteredUsers.length} of {state.users.length} accounts</p>
@@ -702,14 +840,27 @@ export function UsersPage() {
                     <td className="px-3.5 py-2.5 text-muted-foreground">{roleDisplayLabel(user.role)}</td>
                     <td className="px-3.5 py-2.5 text-muted-foreground">{person?.name ?? "—"}</td>
                     <td className="px-3.5 py-2.5">
-                      <span className={`inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-medium ${user.active ? "bg-status-resolved text-status-resolved-foreground" : "bg-muted text-muted-foreground"}`}>
-                        {user.active ? "Active" : "Inactive"}
+                      <span className={`inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-medium ${user.active ? "bg-status-resolved text-status-resolved-foreground" : "bg-destructive/15 text-destructive"}`}>
+                        {user.active ? "Active" : "Restricted"}
                       </span>
                     </td>
                     <td className="px-3.5 py-2.5 text-right">
-                      <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openEdit(user)}>
-                        <Edit3 className="h-3.5 w-3.5" /> Manage
-                      </Button>
+                      <div className="inline-flex items-center gap-1">
+                        <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openEdit(user)}>
+                          <Edit3 className="h-3.5 w-3.5" /> Manage
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          disabled={user.id === state.currentUserId}
+                          aria-label={`Delete ${user.name}`}
+                          title={user.id === state.currentUserId ? "You cannot delete your own signed-in account" : "Delete account"}
+                          onClick={() => openDeleteDialog(user)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -761,27 +912,27 @@ export function UsersPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="user-name" className="text-xs">Full name</Label>
-              <Input id="user-name" className="h-8 text-xs" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <Input id="user-name" className="h-8 text-xs" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required />
             </div>
             <div className="space-y-1">
               <Label htmlFor="user-email" className="text-xs">Email</Label>
-              <Input id="user-email" type="email" className="h-8 text-xs" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
+              <Input id="user-email" type="email" className="h-8 text-xs" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} required />
             </div>
             <div className="space-y-1">
               <Label htmlFor="user-username" className="text-xs">Username</Label>
-              <Input id="user-username" className="h-8 font-mono text-xs" value={draft.username} onChange={(event) => setDraft({ ...draft, username: event.target.value })} placeholder="e.g. juan.delacruz" />
+              <Input id="user-username" className="h-8 font-mono text-xs" value={draft.username} onChange={(event) => setDraft({ ...draft, username: event.target.value })} placeholder="e.g. juan.delacruz" required autoComplete="off" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="user-password" className="text-xs">Password</Label>
-              <Input id="user-password" type="password" className="h-8 text-xs" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder="Account password" />
+              <Input id="user-password" type="password" className="h-8 text-xs" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder={draft.id ? "Leave blank to keep current password" : "Account password"} autoComplete="new-password" required={!draft.id} minLength={draft.id ? undefined : 4} />
             </div>
             <div className={`space-y-1 ${draft.role === "maintenance" ? "" : "sm:col-span-2"}`}>
               <Label className="text-xs">Role</Label>
-              <Select value={draft.role} onValueChange={(value) => setDraft({ ...draft, role: value as Role, personnelId: value === "maintenance" ? state.personnel[0]?.id ?? null : null })}>
+              <Select value={draft.role} onValueChange={(value) => setDraft({ ...draft, role: value as Role, personnelId: value === "maintenance" ? draft.personnelId : null })}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {["sys_admin", "admin", "maintenance", "reporter"].map((role) => (
-                    <SelectItem key={role} value={role}>{roleDisplayLabel(role as Role)}</SelectItem>
+                  {(draft.role === "reporter" ? [...accountRoles, "reporter" as Role] : accountRoles).map((role) => (
+                    <SelectItem key={role} value={role}>{roleDisplayLabel(role)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -789,10 +940,21 @@ export function UsersPage() {
             {draft.role === "maintenance" && (
               <div className="space-y-1">
                 <Label className="text-xs">Linked personnel</Label>
-                <Select value={draft.personnelId ?? "none"} onValueChange={(value) => setDraft({ ...draft, personnelId: value === "none" ? null : value })}>
+                <Select value={draft.personnelId ?? "none"} onValueChange={(value) => {
+                  const personnelId = value === "none" ? null : value;
+                  const person = state.personnel.find((member) => member.id === personnelId);
+                  setDraft((current) => ({
+                    ...current,
+                    personnelId,
+                    name: current.name.trim() || person?.name || "",
+                    email: current.email.trim() || person?.email || "",
+                    username: current.username.trim() || person?.email.split("@")[0] || "",
+                  }));
+                }}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select team member" /></SelectTrigger>
                   <SelectContent>
-                    {state.personnel.map((person) => (
+                    <SelectItem value="none" disabled>Select a team member</SelectItem>
+                    {state.personnel.filter((person) => person.id === draft.personnelId || !linkedPersonnelIds.has(person.id)).map((person) => (
                       <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -809,9 +971,90 @@ export function UsersPage() {
             <Switch checked={draft.active} onCheckedChange={(checked) => setDraft({ ...draft, active: checked })} />
           </div>
         </form>
+        <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+          <div>
+            {draft.id && draft.id !== state.currentUserId && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => {
+                  const target = state.users.find((u) => u.id === draft.id);
+                  if (target) {
+                    setDialogOpen(false);
+                    openDeleteDialog(target);
+                  }
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" size="sm" form="user-form">Save account</Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog
+      open={Boolean(deletingUser)}
+      onOpenChange={(open) => {
+        if (!open) {
+          setDeletingUser(null);
+          setDeleteConfirmText("");
+        }
+      }}
+    >
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
+          <DialogTitle>Delete user account?</DialogTitle>
+          <DialogDescription>
+            This permanently deletes <strong className="text-foreground">{deletingUser?.name}</strong> (
+            <span className="font-mono">{deletingUser?.username ?? deletingUser?.email}</span>). This action cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="delete-user-confirm" className="text-xs">
+            Type <span className="font-mono font-semibold text-destructive">CONFIRM</span> to proceed
+          </Label>
+          <Input
+            id="delete-user-confirm"
+            className="h-8 font-mono text-xs"
+            value={deleteConfirmText}
+            onChange={(event) => setDeleteConfirmText(event.target.value)}
+            placeholder="CONFIRM"
+            autoComplete="off"
+          />
+        </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
-          <Button type="submit" size="sm" form="user-form">Save account</Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDeletingUser(null);
+              setDeleteConfirmText("");
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={deleteConfirmText.trim() !== "CONFIRM"}
+            onClick={() => {
+              if (!deletingUser) return;
+              const ok = deleteUser(deletingUser.id);
+              if (ok) {
+                setDeletingUser(null);
+                setDeleteConfirmText("");
+              }
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Delete account
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -822,24 +1065,181 @@ export function SettingsPage() {
   const { state, updateSettings } = useFacilityCare();
   const [schoolName, setSchoolName] = useState(state.settings.schoolName);
   const [campus, setCampus] = useState(state.settings.campus);
-  const saveSchool = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!schoolName.trim()) { toast.error("School name is required."); return; } updateSettings({ schoolName: schoolName.trim(), campus: campus.trim() || "Main campus" }); toast.success("School profile saved"); };
-  return <SysAdminGate title="Settings"><FacilityShell>
-    <PageHeader eyebrow="Workspace configuration" title="Settings" description="Manage the school profile, issue categories, and notification preferences." />
-    <div className="grid gap-5 xl:grid-cols-2">
-      <Card className="rounded-lg border-border p-5 shadow-none">
-        <SectionHeading title="School information" detail="Shown to users across the demo workspace" />
-        <div className="mb-4 flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
-          <img src="/header.png" alt="SmartFacility Header" className="h-12 w-auto object-contain" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-foreground">Official System Brand</p>
-            <p className="text-[11px] text-muted-foreground">Header and Favicon assets loaded from institutional directory</p>
-          </div>
+  const [newCategory, setNewCategory] = useState("");
+
+  const customCategories = state.settings.customCategories ?? [];
+  const allCategories = useMemo(
+    () => [...new Set([...issueCategories, ...customCategories])],
+    [customCategories],
+  );
+
+  const saveSchool = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!schoolName.trim()) {
+      toast.error("School name is required.");
+      return;
+    }
+    updateSettings({ schoolName: schoolName.trim(), campus: campus.trim() || "Main campus" });
+    toast.success("School profile saved");
+  };
+
+  const addCategory = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = newCategory.trim();
+    if (trimmed.length < 2) {
+      toast.error("Category name must be at least 2 characters.");
+      return;
+    }
+    if (allCategories.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
+      toast.error("That issue category already exists.");
+      return;
+    }
+    updateSettings({
+      customCategories: [...customCategories, trimmed],
+      enabledCategories: [...state.settings.enabledCategories, trimmed],
+    });
+    setNewCategory("");
+    toast.success(`Added category "${trimmed}"`);
+  };
+
+  const removeCustomCategory = (category: string) => {
+    const nextEnabled = state.settings.enabledCategories.filter((item) => item !== category);
+    if (nextEnabled.length === 0) {
+      toast.error("At least one category must remain enabled.");
+      return;
+    }
+    updateSettings({
+      customCategories: customCategories.filter((item) => item !== category),
+      enabledCategories: nextEnabled,
+    });
+    toast.success(`Removed category "${category}"`);
+  };
+
+  return (
+    <SysAdminGate title="Settings">
+      <FacilityShell>
+        <PageHeader
+          eyebrow="Workspace configuration"
+          title="Settings"
+          description="Manage the school profile, issue categories, and in-app alert preferences."
+        />
+        <div className="grid gap-5 xl:grid-cols-2">
+          <Card className="rounded-lg border-border p-5 shadow-none">
+            <SectionHeading title="School information" detail="Shown to users across the workspace" />
+            <div className="mb-4 flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
+              <img src="/header.png" alt="SmartFacility Header" className="h-12 w-auto object-contain" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground">Official System Brand</p>
+                <p className="text-[11px] text-muted-foreground">Header and Favicon assets loaded from institutional directory</p>
+              </div>
+            </div>
+            <form className="space-y-3" onSubmit={saveSchool}>
+              <div className="space-y-1">
+                <Label htmlFor="school-name" className="text-xs">School name</Label>
+                <Input id="school-name" className="h-8 text-xs" value={schoolName} onChange={(event) => setSchoolName(event.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="school-campus" className="text-xs">Campus</Label>
+                <Input id="school-campus" className="h-8 text-xs" value={campus} onChange={(event) => setCampus(event.target.value)} />
+              </div>
+              <Button type="submit" size="sm"><Check /> Save school information</Button>
+            </form>
+          </Card>
+
+          <Card className="rounded-lg border-border p-5 shadow-none">
+            <SectionHeading title="Notification preferences" detail="Configure in-app alert triggers" />
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-foreground">Urgent issue alerts</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Highlight newly submitted urgent reports in the in-app notification center.
+                  </p>
+                </div>
+                <Switch
+                  checked={state.settings.urgentAlerts}
+                  onCheckedChange={(checked) => updateSettings({ urgentAlerts: checked })}
+                  aria-label="Urgent issue alerts"
+                />
+              </div>
+            </div>
+          </Card>
+
+          <Card className="rounded-lg border-border p-5 shadow-none xl:col-span-2">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <SectionHeading
+                title="Issue categories"
+                detail="Create custom categories or toggle which categories appear in new issue reports"
+              />
+              <form className="flex w-full gap-2 sm:w-auto" onSubmit={addCategory}>
+                <Input
+                  className="h-8 text-xs sm:w-56"
+                  placeholder="New category name..."
+                  aria-label="New issue category name"
+                  value={newCategory}
+                  onChange={(event) => setNewCategory(event.target.value)}
+                />
+                <Button type="submit" size="sm" className="h-8 shrink-0 text-xs">
+                  <Plus className="h-3.5 w-3.5" /> Add category
+                </Button>
+              </form>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {allCategories.map((category) => {
+                const enabled = state.settings.enabledCategories.includes(category);
+                const isCustom = customCategories.includes(category);
+                return (
+                  <div
+                    key={category}
+                    className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2.5 text-xs text-foreground"
+                  >
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        onChange={(event) => {
+                          if (!event.target.checked && state.settings.enabledCategories.length <= 1) {
+                            toast.error("At least one category must remain enabled.");
+                            return;
+                          }
+                          const next = event.target.checked
+                            ? [...state.settings.enabledCategories, category]
+                            : state.settings.enabledCategories.filter((item) => item !== category);
+                          updateSettings({ enabledCategories: next });
+                        }}
+                        className="h-4 w-4 shrink-0 accent-primary"
+                      />
+                      <span className="truncate font-medium">{category}</span>
+                      {isCustom && (
+                        <span className="shrink-0 rounded-sm bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+                          Custom
+                        </span>
+                      )}
+                    </label>
+                    {isCustom && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 shrink-0 text-destructive hover:text-destructive"
+                        aria-label={`Remove ${category}`}
+                        onClick={() => removeCustomCategory(category)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              At least one category must remain enabled for issue submissions.
+            </p>
+          </Card>
         </div>
-        <form className="space-y-4" onSubmit={saveSchool}><div className="space-y-1.5"><Label htmlFor="school-name">School name</Label><Input id="school-name" value={schoolName} onChange={(event) => setSchoolName(event.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="school-campus">Campus</Label><Input id="school-campus" value={campus} onChange={(event) => setCampus(event.target.value)} /></div><Button type="submit"><Check /> Save school information</Button></form></Card>
-      <Card className="rounded-lg border-border p-5 shadow-none"><SectionHeading title="Notification preferences" detail="Set which changes trigger in-app alerts" /><div className="space-y-4">{[{ id: "emailNotifications", title: "Email notifications", description: "Send a notification for report updates." }, { id: "urgentAlerts", title: "Urgent issue alerts", description: "Highlight newly submitted urgent reports." }].map((setting) => <div key={setting.id} className="flex items-center justify-between gap-4 border-b border-border pb-4 last:border-0 last:pb-0"><div><p className="text-sm font-medium text-foreground">{setting.title}</p><p className="mt-1 text-xs text-muted-foreground">{setting.description}</p></div><Switch checked={state.settings[setting.id as "emailNotifications" | "urgentAlerts"]} onCheckedChange={(checked) => updateSettings({ [setting.id]: checked })} aria-label={setting.title} /></div>)}</div></Card>
-      <Card className="rounded-lg border-border p-5 shadow-none xl:col-span-2"><SectionHeading title="Issue categories" detail="Choose which categories are available for new reports" /><div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{issueCategories.map((category) => { const enabled = state.settings.enabledCategories.includes(category); return <label key={category} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm text-foreground"><input type="checkbox" checked={enabled} onChange={(event) => { const next = event.target.checked ? [...state.settings.enabledCategories, category] : state.settings.enabledCategories.filter((item) => item !== category); updateSettings({ enabledCategories: next }); }} className="h-4 w-4 accent-primary" />{category}</label>; })}</div><p className="mt-3 text-xs text-muted-foreground">At least one category should remain enabled for issue submissions.</p></Card>
-    </div>
-  </FacilityShell></SysAdminGate>;
+      </FacilityShell>
+    </SysAdminGate>
+  );
 }
 
 export function SystemLogsPage() {

@@ -182,7 +182,6 @@ CREATE TABLE system_settings (
     id INT PRIMARY KEY DEFAULT 1,
     school_name TEXT NOT NULL DEFAULT 'Northfield Learning Academy',
     campus TEXT NOT NULL DEFAULT 'Main campus',
-    email_notifications BOOLEAN NOT NULL DEFAULT TRUE,
     urgent_alerts BOOLEAN NOT NULL DEFAULT TRUE,
     enabled_categories TEXT[] NOT NULL DEFAULT ARRAY[
         'Electrical',
@@ -196,6 +195,7 @@ CREATE TABLE system_settings (
         'Safety and Security',
         'Other'
     ],
+    custom_categories TEXT[] NOT NULL DEFAULT '{}',
     -- 5-Factor Matching Weights (Default sum = 100%)
     weight_expertise NUMERIC(5,2) NOT NULL DEFAULT 35.00,
     weight_availability NUMERIC(5,2) NOT NULL DEFAULT 25.00,
@@ -252,10 +252,10 @@ CREATE POLICY "Public read profiles" ON user_profiles FOR SELECT TO authenticate
 
 -- 1. System Settings
 INSERT INTO system_settings (
-    id, school_name, campus, email_notifications, urgent_alerts,
+    id, school_name, campus, urgent_alerts,
     weight_expertise, weight_availability, weight_workload, weight_location, weight_track_record
 ) VALUES (
-    1, 'Northfield Learning Academy', 'Main campus', TRUE, TRUE,
+    1, 'Northfield Learning Academy', 'Main campus', TRUE,
     35.00, 25.00, 20.00, 10.00, 10.00
 );
 
@@ -276,11 +276,17 @@ DECLARE
     v_instance_id UUID := '00000000-0000-0000-0000-000000000000';
     v_uid_sysadmin UUID := gen_random_uuid();
     v_uid_admin UUID := gen_random_uuid();
-    v_uid_juan UUID := gen_random_uuid();
-    v_uid_alejandra UUID := gen_random_uuid();
-    v_uid_maria UUID := gen_random_uuid();
-    v_uid_pedro UUID := gen_random_uuid();
-    v_uid_ana UUID := gen_random_uuid();
+    v_uid_maint UUID := gen_random_uuid();
+    v_uid_maint01 UUID := gen_random_uuid();
+    v_uid_maint02 UUID := gen_random_uuid();
+    v_uid_maint03 UUID := gen_random_uuid();
+    v_uid_maint04 UUID := gen_random_uuid();
+    v_uid_maint05 UUID := gen_random_uuid();
+    v_uid_maint06 UUID := gen_random_uuid();
+    v_uid_maint07 UUID := gen_random_uuid();
+    v_uid_rep01 UUID := gen_random_uuid();
+    v_uid_rep02 UUID := gen_random_uuid();
+    v_uid_rep03 UUID := gen_random_uuid();
 BEGIN
     INSERT INTO auth.users (
         instance_id, id, aud, role, email, encrypted_password,
@@ -289,29 +295,47 @@ BEGIN
     ) VALUES
     (v_instance_id, v_uid_sysadmin, 'authenticated', 'authenticated', 'sysadmin@smartfacility.edu', crypt('sysadmin', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"sysadmin","name":"System Administrator","role":"sys_admin"}', NOW(), NOW(), '', '', '', ''),
     (v_instance_id, v_uid_admin, 'authenticated', 'authenticated', 'admin@smartfacility.edu', crypt('admin', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"admin","name":"Facility Administrator","role":"admin"}', NOW(), NOW(), '', '', '', ''),
-    (v_instance_id, v_uid_juan, 'authenticated', 'authenticated', 'juan.delacruz@smartfacility.edu', crypt('juan.delacruz', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"juan.delacruz","name":"Juan Dela Cruz","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
-    (v_instance_id, v_uid_alejandra, 'authenticated', 'authenticated', 'alejandra.cruz@smartfacility.edu', crypt('alejandra.cruz', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"alejandra.cruz","name":"Alejandra Cruz","role":"reporter"}', NOW(), NOW(), '', '', '', ''),
-    (v_instance_id, v_uid_maria, 'authenticated', 'authenticated', 'maria.santos@smartfacility.edu', crypt('maria.santos', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maria.santos","name":"Maria Santos","role":"reporter"}', NOW(), NOW(), '', '', '', ''),
-    (v_instance_id, v_uid_pedro, 'authenticated', 'authenticated', 'pedro.santos@smartfacility.edu', crypt('pedro.santos', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"pedro.santos","name":"Pedro Santos","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
-    (v_instance_id, v_uid_ana, 'authenticated', 'authenticated', 'ana.villanueva@smartfacility.edu', crypt('ana.villanueva', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"ana.villanueva","name":"Ana Villanueva","role":"maintenance"}', NOW(), NOW(), '', '', '', '');
+    (v_instance_id, v_uid_maint, 'authenticated', 'authenticated', 'maintenance@smartfacility.edu', crypt('maintenance', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance","name":"Juan Dela Cruz","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint01, 'authenticated', 'authenticated', 'maintenance01@smartfacility.edu', crypt('maintenance01', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance01","name":"Pedro Santos","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint02, 'authenticated', 'authenticated', 'maintenance02@smartfacility.edu', crypt('maintenance02', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance02","name":"Mark Reyes","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint03, 'authenticated', 'authenticated', 'maintenance03@smartfacility.edu', crypt('maintenance03', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance03","name":"Ana Villanueva","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint04, 'authenticated', 'authenticated', 'maintenance04@smartfacility.edu', crypt('maintenance04', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance04","name":"Carlo Mendoza","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint05, 'authenticated', 'authenticated', 'maintenance05@smartfacility.edu', crypt('maintenance05', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance05","name":"Liza Ramos","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint06, 'authenticated', 'authenticated', 'maintenance06@smartfacility.edu', crypt('maintenance06', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance06","name":"Ramon Garcia","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_maint07, 'authenticated', 'authenticated', 'maintenance07@smartfacility.edu', crypt('maintenance07', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"maintenance07","name":"Grace Flores","role":"maintenance"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_rep01, 'authenticated', 'authenticated', 'reporter01@smartfacility.edu', crypt('reporter01', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"reporter01","name":"Reporter 01","role":"reporter"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_rep02, 'authenticated', 'authenticated', 'reporter02@smartfacility.edu', crypt('reporter02', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"reporter02","name":"Reporter 02","role":"reporter"}', NOW(), NOW(), '', '', '', ''),
+    (v_instance_id, v_uid_rep03, 'authenticated', 'authenticated', 'reporter03@smartfacility.edu', crypt('reporter03', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"username":"reporter03","name":"Reporter 03","role":"reporter"}', NOW(), NOW(), '', '', '', '');
 
     INSERT INTO auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at) VALUES
     (gen_random_uuid(), v_uid_sysadmin, jsonb_build_object('sub', v_uid_sysadmin::text, 'email', 'sysadmin@smartfacility.edu'), 'email', v_uid_sysadmin::text, NOW(), NOW(), NOW()),
     (gen_random_uuid(), v_uid_admin, jsonb_build_object('sub', v_uid_admin::text, 'email', 'admin@smartfacility.edu'), 'email', v_uid_admin::text, NOW(), NOW(), NOW()),
-    (gen_random_uuid(), v_uid_juan, jsonb_build_object('sub', v_uid_juan::text, 'email', 'juan.delacruz@smartfacility.edu'), 'email', v_uid_juan::text, NOW(), NOW(), NOW()),
-    (gen_random_uuid(), v_uid_alejandra, jsonb_build_object('sub', v_uid_alejandra::text, 'email', 'alejandra.cruz@smartfacility.edu'), 'email', v_uid_alejandra::text, NOW(), NOW(), NOW()),
-    (gen_random_uuid(), v_uid_maria, jsonb_build_object('sub', v_uid_maria::text, 'email', 'maria.santos@smartfacility.edu'), 'email', v_uid_maria::text, NOW(), NOW(), NOW()),
-    (gen_random_uuid(), v_uid_pedro, jsonb_build_object('sub', v_uid_pedro::text, 'email', 'pedro.santos@smartfacility.edu'), 'email', v_uid_pedro::text, NOW(), NOW(), NOW()),
-    (gen_random_uuid(), v_uid_ana, jsonb_build_object('sub', v_uid_ana::text, 'email', 'ana.villanueva@smartfacility.edu'), 'email', v_uid_ana::text, NOW(), NOW(), NOW());
+    (gen_random_uuid(), v_uid_maint, jsonb_build_object('sub', v_uid_maint::text, 'email', 'maintenance@smartfacility.edu'), 'email', v_uid_maint::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint01, jsonb_build_object('sub', v_uid_maint01::text, 'email', 'maintenance01@smartfacility.edu'), 'email', v_uid_maint01::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint02, jsonb_build_object('sub', v_uid_maint02::text, 'email', 'maintenance02@smartfacility.edu'), 'email', v_uid_maint02::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint03, jsonb_build_object('sub', v_uid_maint03::text, 'email', 'maintenance03@smartfacility.edu'), 'email', v_uid_maint03::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint04, jsonb_build_object('sub', v_uid_maint04::text, 'email', 'maintenance04@smartfacility.edu'), 'email', v_uid_maint04::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint05, jsonb_build_object('sub', v_uid_maint05::text, 'email', 'maintenance05@smartfacility.edu'), 'email', v_uid_maint05::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint06, jsonb_build_object('sub', v_uid_maint06::text, 'email', 'maintenance06@smartfacility.edu'), 'email', v_uid_maint06::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_maint07, jsonb_build_object('sub', v_uid_maint07::text, 'email', 'maintenance07@smartfacility.edu'), 'email', v_uid_maint07::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_rep01, jsonb_build_object('sub', v_uid_rep01::text, 'email', 'reporter01@smartfacility.edu'), 'email', v_uid_rep01::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_rep02, jsonb_build_object('sub', v_uid_rep02::text, 'email', 'reporter02@smartfacility.edu'), 'email', v_uid_rep02::text, NOW(), NOW(), NOW()),
+    (gen_random_uuid(), v_uid_rep03, jsonb_build_object('sub', v_uid_rep03::text, 'email', 'reporter03@smartfacility.edu'), 'email', v_uid_rep03::text, NOW(), NOW(), NOW());
 
     INSERT INTO user_profiles (id, auth_user_id, username, name, email, role, active, personnel_id) VALUES
     ('USR-000', v_uid_sysadmin, 'sysadmin', 'System Administrator', 'sysadmin@smartfacility.edu', 'sys_admin', TRUE, NULL),
     ('USR-001', v_uid_admin, 'admin', 'Facility Administrator', 'admin@smartfacility.edu', 'admin', TRUE, NULL),
-    ('USR-002', v_uid_juan, 'juan.delacruz', 'Juan Dela Cruz', 'juan.delacruz@smartfacility.edu', 'maintenance', TRUE, 'PER-001'),
-    ('USR-003', v_uid_alejandra, 'alejandra.cruz', 'Alejandra Cruz', 'alejandra.cruz@smartfacility.edu', 'reporter', TRUE, NULL),
-    ('USR-004', v_uid_maria, 'maria.santos', 'Maria Santos', 'maria.santos@smartfacility.edu', 'reporter', TRUE, NULL),
-    ('USR-005', v_uid_pedro, 'pedro.santos', 'Pedro Santos', 'pedro.santos@smartfacility.edu', 'maintenance', TRUE, 'PER-002'),
-    ('USR-006', v_uid_ana, 'ana.villanueva', 'Ana Villanueva', 'ana.villanueva@smartfacility.edu', 'maintenance', TRUE, 'PER-004');
+    ('USR-002', v_uid_maint, 'maintenance', 'Juan Dela Cruz', 'maintenance@smartfacility.edu', 'maintenance', TRUE, 'PER-001'),
+    ('USR-003', v_uid_maint01, 'maintenance01', 'Pedro Santos', 'maintenance01@smartfacility.edu', 'maintenance', TRUE, 'PER-002'),
+    ('USR-004', v_uid_maint02, 'maintenance02', 'Mark Reyes', 'maintenance02@smartfacility.edu', 'maintenance', TRUE, 'PER-003'),
+    ('USR-005', v_uid_maint03, 'maintenance03', 'Ana Villanueva', 'maintenance03@smartfacility.edu', 'maintenance', TRUE, 'PER-004'),
+    ('USR-006', v_uid_maint04, 'maintenance04', 'Carlo Mendoza', 'maintenance04@smartfacility.edu', 'maintenance', TRUE, 'PER-005'),
+    ('USR-007', v_uid_maint05, 'maintenance05', 'Liza Ramos', 'maintenance05@smartfacility.edu', 'maintenance', TRUE, 'PER-006'),
+    ('USR-008', v_uid_maint06, 'maintenance06', 'Ramon Garcia', 'maintenance06@smartfacility.edu', 'maintenance', TRUE, 'PER-007'),
+    ('USR-009', v_uid_maint07, 'maintenance07', 'Grace Flores', 'maintenance07@smartfacility.edu', 'maintenance', TRUE, 'PER-008'),
+    ('USR-010', v_uid_rep01, 'reporter01', 'Reporter 01', 'reporter01@smartfacility.edu', 'reporter', TRUE, NULL),
+    ('USR-011', v_uid_rep02, 'reporter02', 'Reporter 02', 'reporter02@smartfacility.edu', 'reporter', TRUE, NULL),
+    ('USR-012', v_uid_rep03, 'reporter03', 'Reporter 03', 'reporter03@smartfacility.edu', 'reporter', TRUE, NULL);
 END $$;
 
 -- 4. School Locations
@@ -341,8 +365,8 @@ INSERT INTO issue_reports (
     'Room 204',
     'Urgent',
     'Pending',
-    'USR-003',
-    'Alejandra Cruz',
+    'USR-010',
+    'Reporter 01',
     'reporter',
     '2026-11-26T08:45:00.000Z',
     NULL, NULL, NULL, '{}', NULL, '', NULL
@@ -356,8 +380,8 @@ INSERT INTO issue_reports (
     'Comfort Room',
     'Medium',
     'Assigned',
-    'USR-004',
-    'Maria Santos',
+    'USR-011',
+    'Reporter 02',
     'reporter',
     '2026-11-25T09:15:00.000Z',
     'PER-004', 91.00, 'recommended',
@@ -373,8 +397,8 @@ INSERT INTO issue_reports (
     'Room 102',
     'Low',
     'Resolved',
-    'USR-003',
-    'Alejandra Cruz',
+    'USR-010',
+    'Reporter 01',
     'reporter',
     '2026-11-24T14:45:00.000Z',
     'PER-007', 89.00, 'recommended',
@@ -392,8 +416,8 @@ INSERT INTO issue_reports (
     'Room 301',
     'Medium',
     'Assigned',
-    'USR-004',
-    'Maria Santos',
+    'USR-011',
+    'Reporter 02',
     'reporter',
     '2026-11-22T08:10:00.000Z',
     'PER-005', 86.00, 'recommended',
@@ -409,8 +433,8 @@ INSERT INTO issue_reports (
     'Room 205',
     'High',
     'Pending',
-    'USR-004',
-    'Maria Santos',
+    'USR-011',
+    'Reporter 02',
     'reporter',
     '2026-11-20T10:05:00.000Z',
     NULL, NULL, NULL, '{}', NULL, '', NULL
@@ -424,8 +448,8 @@ INSERT INTO issue_reports (
     'Computer Lab 1',
     'Medium',
     'Assigned',
-    'USR-003',
-    'Alejandra Cruz',
+    'USR-010',
+    'Reporter 01',
     'reporter',
     '2026-11-19T07:30:00.000Z',
     'PER-006', 93.00, 'recommended',
@@ -441,8 +465,8 @@ INSERT INTO issue_reports (
     'Room 105',
     'High',
     'In Progress',
-    'USR-004',
-    'Maria Santos',
+    'USR-011',
+    'Reporter 02',
     'reporter',
     '2026-11-18T11:40:00.000Z',
     'PER-001', 82.00, 'manual',
@@ -458,8 +482,8 @@ INSERT INTO issue_reports (
     'Wash area',
     'Medium',
     'Pending',
-    'USR-003',
-    'Alejandra Cruz',
+    'USR-010',
+    'Reporter 01',
     'reporter',
     '2026-11-17T09:20:00.000Z',
     NULL, NULL, NULL, '{}', NULL, '', NULL
@@ -490,21 +514,27 @@ INSERT INTO issue_feedbacks (report_id, rating, comment, submitted_by, created_a
 -- 9. Notifications
 INSERT INTO notifications (recipient_user_id, title, description, report_id, kind, is_read, created_at) VALUES
 ('USR-001', 'Urgent report submitted', 'Broken electrical outlet · Building A, Room 204', 'FC-2026-008', 'New report', FALSE, '2026-11-26T08:45:00.000Z'),
-('USR-004', 'Assignment updated', 'Leaking faucet assigned to Ana Villanueva', 'FC-2026-007', 'Assignment', FALSE, '2026-11-25T09:15:00.000Z'),
-('USR-003', 'Issue resolved', 'Broken classroom chair · Building A, Room 102', 'FC-2026-006', 'Resolved', TRUE, '2026-11-24T14:45:00.000Z');
+('USR-011', 'Assignment updated', 'Leaking faucet assigned to Ana Villanueva', 'FC-2026-007', 'Assignment', FALSE, '2026-11-25T09:15:00.000Z'),
+('USR-010', 'Issue resolved', 'Broken classroom chair · Building A, Room 102', 'FC-2026-006', 'Resolved', TRUE, '2026-11-24T14:45:00.000Z');
 
 -- =============================================================================
 -- SEEDED LOGIN CREDENTIALS REFERENCE
 -- =============================================================================
--- Role                     | Username       | Password       | Email
--- -------------------------|----------------|----------------|----------------------------------
--- System Administrator     | sysadmin       | sysadmin       | sysadmin@smartfacility.edu
--- Facility Administrator   | admin          | admin          | admin@smartfacility.edu
--- Maintenance Personnel    | juan.delacruz  | juan.delacruz  | juan.delacruz@smartfacility.edu
--- Maintenance Personnel    | pedro.santos   | pedro.santos   | pedro.santos@smartfacility.edu
--- Maintenance Personnel    | ana.villanueva | ana.villanueva | ana.villanueva@smartfacility.edu
--- Reporter (Student/Staff) | alejandra.cruz | alejandra.cruz | alejandra.cruz@smartfacility.edu
--- Reporter (Student/Staff) | maria.santos   | maria.santos   | maria.santos@smartfacility.edu
+-- Role                     | Username       | Password       | Personnel
+-- -------------------------|----------------|----------------|--------------------------
+-- System Administrator     | sysadmin       | sysadmin       | —
+-- Facility Administrator   | admin          | admin          | —
+-- Maintenance Personnel    | maintenance    | maintenance    | PER-001 (Juan Dela Cruz)
+-- Maintenance Personnel    | maintenance01  | maintenance01  | PER-002 (Pedro Santos)
+-- Maintenance Personnel    | maintenance02  | maintenance02  | PER-003 (Mark Reyes)
+-- Maintenance Personnel    | maintenance03  | maintenance03  | PER-004 (Ana Villanueva)
+-- Maintenance Personnel    | maintenance04  | maintenance04  | PER-005 (Carlo Mendoza)
+-- Maintenance Personnel    | maintenance05  | maintenance05  | PER-006 (Liza Ramos)
+-- Maintenance Personnel    | maintenance06  | maintenance06  | PER-007 (Ramon Garcia)
+-- Maintenance Personnel    | maintenance07  | maintenance07  | PER-008 (Grace Flores)
+-- Reporter                 | reporter01     | reporter01     | —
+-- Reporter                 | reporter02     | reporter02     | —
+-- Reporter                 | reporter03     | reporter03     | —
 -- =============================================================================
 
 -- =============================================================================

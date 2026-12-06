@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Clock3, MapPin, Search, Wrench } from "lucide-react";
 
-import { FacilityShell } from "@/components/facility-shell";
+import { FacilityShell, RoleGuard } from "@/components/facility-shell";
 import { EmptyState, PageHeader, PriorityBadge, SlaBadge, StatusBadge } from "@/components/facility-ui";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,26 +43,10 @@ export function TasksPage() {
     );
   }, [tasks, statusFilter, query]);
 
-  if (state.role !== "maintenance") {
-    return (
-      <FacilityShell>
-        <PageHeader title="Assigned tasks" description="Maintenance engineering personnel manage assigned work orders here." />
-        <EmptyState
-          title="Maintenance Engineering Access Required"
-          detail="This work order workspace is restricted to authorized maintenance engineering technicians. Sign in with a technician profile to manage your assigned tasks."
-          action={
-            <Button asChild>
-              <Link to="/login">Switch Account</Link>
-            </Button>
-          }
-        />
-      </FacilityShell>
-    );
-  }
-
   const openCount = tasks.filter((task) => task.status !== "Resolved" && task.status !== "Rejected").length;
 
   return (
+    <RoleGuard allowed={["maintenance"]}>
     <FacilityShell>
       <PageHeader
         eyebrow={`${personnel?.specialization ?? "Maintenance team"} · ${personnel?.employeeId ?? ""}`}
@@ -92,106 +76,137 @@ export function TasksPage() {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
-          <TabsList className="flex-wrap">
-            <TabsTrigger value="all">All ({tasks.length})</TabsTrigger>
-            <TabsTrigger value="Assigned">Assigned ({tasks.filter((t) => t.status === "Assigned").length})</TabsTrigger>
-            <TabsTrigger value="In Progress">
-              In Progress ({tasks.filter((t) => t.status === "In Progress").length})
-            </TabsTrigger>
-            <TabsTrigger value="Resolved">Resolved ({tasks.filter((t) => t.status === "Resolved").length})</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="relative w-full lg:max-w-xs">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {(["all", "Assigned", "In Progress", "Resolved"] as const).map((item) => {
+          const active = statusFilter === item;
+          const count = item === "all" ? tasks.length : tasks.filter((t) => t.status === item).length;
+          return (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setStatusFilter(item)}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              }`}
+            >
+              <span>{item === "all" ? "All" : item}</span>
+              <span className={`rounded-sm px-1.5 py-0.2 text-[10px] tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search ID, title, or room"
-            className="pl-9"
+            placeholder="Search ID, title, or room..."
+            className="h-8 bg-card pl-8 text-xs"
             aria-label="Search assigned tasks"
           />
         </div>
+        <p className="text-xs text-muted-foreground">{filteredTasks.length} of {tasks.length} tasks</p>
       </div>
 
-      {filteredTasks.length === 0 ? (
-        <Card className="rounded-lg border-border p-5 shadow-none">
-          <EmptyState
-            title={tasks.length === 0 ? "No tasks assigned" : "No matching tasks"}
-            detail={
-              tasks.length === 0
-                ? "New assignments will appear here when a report is matched to your account."
-                : "Try clearing your search or selecting another status tab."
-            }
-          />
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {filteredTasks.map((task) => {
-            const sla = getSlaInfo(task);
-            return (
-              <Card key={task.id} className="rounded-lg border-border p-4 shadow-none sm:p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">{task.id}</span>
-                      <StatusBadge status={task.status} />
-                      <PriorityBadge priority={task.priority} />
-                      <SlaBadge sla={sla} />
-                      {task.assignmentMeta && (
-                        <span className="rounded-sm bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                          {task.assignmentMeta.score}% match
+      <Card className="overflow-hidden rounded-lg border-border shadow-none">
+        {filteredTasks.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              title={tasks.length === 0 ? "No tasks assigned" : "No matching tasks"}
+              detail={
+                tasks.length === 0
+                  ? "New assignments will appear here when a report is matched to your account."
+                  : "Try clearing your search or selecting another status."
+              }
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-3.5 py-2.5 font-medium">Task</th>
+                  <th className="px-3.5 py-2.5 font-medium">Location</th>
+                  <th className="px-3.5 py-2.5 font-medium">Priority</th>
+                  <th className="px-3.5 py-2.5 font-medium">Status</th>
+                  <th className="px-3.5 py-2.5 font-medium">SLA</th>
+                  <th className="px-3.5 py-2.5 text-right font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredTasks.map((task) => {
+                  const sla = getSlaInfo(task);
+                  return (
+                    <tr key={task.id} className="align-middle transition-colors hover:bg-muted/30">
+                      <td className="max-w-[260px] px-3.5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <Link
+                            to="/issues/$issueId"
+                            params={{ issueId: task.id }}
+                            className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary hover:underline"
+                          >
+                            {task.id}
+                          </Link>
+                          <Link
+                            to="/issues/$issueId"
+                            params={{ issueId: task.id }}
+                            className="truncate text-sm font-medium text-foreground hover:text-primary"
+                          >
+                            {task.title}
+                          </Link>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {task.category} · Reported {formatDate(task.submittedAt)}
+                        </p>
+                      </td>
+                      <td className="px-3.5 py-2.5 text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          {task.building} · {task.location}
                         </span>
-                      )}
-                    </div>
-                    <Link
-                      to="/issues/$issueId"
-                      params={{ issueId: task.id }}
-                      className="mt-2 inline-block text-lg font-semibold text-foreground hover:text-primary"
-                    >
-                      {task.title}
-                    </Link>
-                    <p className="mt-1 text-sm text-muted-foreground">{task.description}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {task.building} · {task.location}
-                      </span>
-                      <span>Reported {formatDate(task.submittedAt)}</span>
-                      <span>Category: {task.category}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {task.status === "Assigned" && (
-                      <Button
-                        onClick={() => updateStatus(task.id, "In Progress", "Assignment acknowledged; work has started.")}
-                      >
-                        <Wrench /> Accept & start
-                      </Button>
-                    )}
-                    {task.status === "In Progress" && (
-                      <Button asChild>
-                        <Link to="/issues/$issueId" params={{ issueId: task.id }}>
-                          Update progress <ArrowRight />
-                        </Link>
-                      </Button>
-                    )}
-                    {task.status !== "In Progress" && (
-                      <Button asChild variant="outline">
-                        <Link to="/issues/$issueId" params={{ issueId: task.id }}>
-                          {task.status === "Resolved" ? "View completion" : "View details"}
-                          <ArrowRight />
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <PriorityBadge priority={task.priority} />
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5">
+                        <StatusBadge status={task.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5">
+                        <SlaBadge sla={sla} />
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {task.status === "Assigned" && (
+                            <Button
+                              size="sm"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => updateStatus(task.id, "In Progress", "Assignment acknowledged; work has started.")}
+                            >
+                              <Wrench className="h-3 w-3" /> Accept & start
+                            </Button>
+                          )}
+                          <Button asChild variant={task.status === "In Progress" ? "default" : "outline"} size="sm" className="h-7 px-2.5 text-xs">
+                            <Link to="/issues/$issueId" params={{ issueId: task.id }}>
+                              {task.status === "In Progress" ? "Update" : task.status === "Resolved" ? "View" : "Details"}
+                              <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
       <div className="mt-6 flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-4">
         <Clock3 className="mt-0.5 h-4 w-4 text-primary" />
         <div>
@@ -203,5 +218,6 @@ export function TasksPage() {
         </div>
       </div>
     </FacilityShell>
+    </RoleGuard>
   );
 }

@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { FacilityShell } from "@/components/facility-shell";
+import { FacilityShell, RoleGuard } from "@/components/facility-shell";
 import { EmptyState, LocationLabel, PageHeader, PriorityBadge, SectionHeading, SlaBadge, StatusBadge } from "@/components/facility-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import {
   currentUser,
   formatDate,
   getSlaInfo,
+  reporterAffiliation,
   issueStatuses,
   priorities,
   type IssueCategory,
@@ -50,10 +51,8 @@ function readImage(file: File): Promise<string> {
   });
 }
 
-function ReporterGate({ children, title }: { children: React.ReactNode; title: string }) {
-  const { state } = useFacilityCare();
-  if (state.role === "student" || state.role === "staff" || state.role === "reporter") return children;
-  return <FacilityShell><PageHeader title={title} description="This page is dedicated to campus reporters (students, faculty, and staff)." /><EmptyState title="Reporter Access Required" detail="This section is intended for student, faculty, and staff reporters. Please switch your account to submit and monitor facility tickets." action={<Button asChild><Link to="/login">Switch Account</Link></Button>} /></FacilityShell>;
+function ReporterGate({ children }: { children: React.ReactNode; title: string }) {
+  return <RoleGuard allowed={["student", "staff", "reporter"]}>{children}</RoleGuard>;
 }
 
 export function ReportFormPage() {
@@ -107,7 +106,7 @@ export function ReportFormPage() {
     }
     const report = addReport({
       title: title.trim(), category, description: description.trim(), building, location, priority,
-      reportedById: user.id, reportedBy: user.name, reporterRole: state.role as "student" | "staff", image: image || null,
+      reportedById: user.id, reportedBy: user.name, reporterRole: reporterAffiliation(user.role), image: image || null,
     });
     setSubmitted(report);
   };
@@ -122,36 +121,39 @@ export function ReportFormPage() {
   </FacilityShell></ReporterGate>;
 
   return <ReporterGate title="Report a facility issue"><FacilityShell>
-    <div className="mb-5"><Button asChild variant="ghost" size="sm"><Link to="/"><ArrowLeft /> Back to dashboard</Link></Button></div>
-    <PageHeader eyebrow="Intelligent reporting support" title="Report a facility issue" description="Describe what needs attention. Live triage detects likely category, safety urgency, duplicate open tickets, and specialist readiness." />
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(310px,0.85fr)]">
-      <Card className="rounded-lg border-border p-5 shadow-none sm:p-6">
-        <form className="space-y-5" onSubmit={submit}>
-          <div className="space-y-2"><Label htmlFor="issue-title">Issue title <span className="text-destructive">*</span></Label><Input id="issue-title" maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Broken classroom outlet sparking near desk" required /><p className="text-xs text-muted-foreground">Use a short, specific description of the issue.</p></div>
+    <PageHeader title="Report a facility issue" description="Describe the problem and live triage will suggest the category, urgency, and specialist availability." />
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_340px]">
+      <Card className="rounded-lg border-border p-4 shadow-none sm:p-5">
+        <form className="space-y-4" onSubmit={submit}>
+          <div className="space-y-1.5">
+            <Label htmlFor="issue-title" className="text-xs">Issue title <span className="text-destructive">*</span></Label>
+            <Input id="issue-title" className="h-9 text-xs sm:text-sm" maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Broken classroom outlet sparking near desk" required />
+          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="issue-description">Description <span className="text-destructive">*</span></Label>
-            <Textarea id="issue-description" rows={5} maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Tell us what happened, where it is, and whether anyone may be at risk." required />
-            <p className="text-right text-xs text-muted-foreground">{description.length} / 1000</p>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="issue-description" className="text-xs">Description <span className="text-destructive">*</span></Label>
+              <span className="text-[11px] tabular-nums text-muted-foreground">{description.length} / 1000</span>
+            </div>
+            <Textarea id="issue-description" className="text-xs sm:text-sm" rows={4} maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe what happened, where it is, and whether anyone may be at risk." required />
           </div>
 
           {triage.duplicates.length > 0 && (
-            <div className="rounded-md border border-status-pending-foreground/30 bg-status-pending/40 p-4" role="region" aria-label="Possible duplicate reports">
-              <div className="flex items-start gap-2.5">
+            <div className="rounded-md border border-status-pending-foreground/30 bg-status-pending/40 p-3" role="region" aria-label="Possible duplicate reports">
+              <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-pending-foreground" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">Similar active report{triage.duplicates.length > 1 ? "s" : ""} already open</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Check if this issue has already been reported before submitting a duplicate ticket.</p>
-                  <div className="mt-2.5 space-y-2">
+                  <p className="text-xs font-semibold text-foreground">Similar active report{triage.duplicates.length > 1 ? "s" : ""} already open</p>
+                  <div className="mt-2 space-y-1.5">
                     {triage.duplicates.map(({ report, similarity, sameLocation }) => (
-                      <div key={report.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-xs">
+                      <div key={report.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs">
                         <div className="min-w-0">
-                          <p className="font-medium text-foreground">{report.id} · {report.title}</p>
-                          <p className="text-muted-foreground">{report.building}, {report.location} · {sameLocation ? "Same room" : `${similarity}% text match`}</p>
+                          <p className="truncate font-medium text-foreground">{report.id} · {report.title}</p>
+                          <p className="text-[11px] text-muted-foreground">{report.building}, {report.location} · {sameLocation ? "Same room" : `${similarity}% match`}</p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <StatusBadge status={report.status} />
-                          <Button asChild variant="outline" size="sm"><Link to="/issues/$issueId" params={{ issueId: report.id }}>Track</Link></Button>
+                          <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs"><Link to="/issues/$issueId" params={{ issueId: report.id }}>Track</Link></Button>
                         </div>
                       </div>
                     ))}
@@ -161,54 +163,91 @@ export function ReportFormPage() {
             </div>
           )}
 
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label>Issue category <span className="text-destructive">*</span></Label>
-              {triage.suggestedCategory && category !== triage.suggestedCategory.category && (
-                <button
-                  type="button"
-                  onClick={() => setCategory(triage.suggestedCategory!.category)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
-                >
-                  <Sparkles className="h-3 w-3" /> Use suggested: {triage.suggestedCategory.category} ({triage.suggestedCategory.confidence}%)
-                </button>
-              )}
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Label className="text-xs">Issue category <span className="text-destructive">*</span></Label>
+                {triage.suggestedCategory && category !== triage.suggestedCategory.category && (
+                  <button
+                    type="button"
+                    onClick={() => setCategory(triage.suggestedCategory!.category)}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15"
+                  >
+                    <Sparkles className="h-3 w-3" /> {triage.suggestedCategory.category}
+                  </button>
+                )}
+              </div>
+              <Select value={category} onValueChange={(value) => setCategory(value as IssueCategory)}>
+                <SelectTrigger className="h-9 text-xs" aria-label="Issue category"><SelectValue placeholder="Choose a category" /></SelectTrigger>
+                <SelectContent>{state.settings.enabledCategories.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+              </Select>
             </div>
-            <Select value={category} onValueChange={(value) => setCategory(value as IssueCategory)}><SelectTrigger aria-label="Issue category"><SelectValue placeholder="Choose a category" /></SelectTrigger><SelectContent>{state.settings.enabledCategories.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select>
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <Label className="text-xs">Priority <span className="text-destructive">*</span></Label>
+                {triage.suggestedPriority && priority !== triage.suggestedPriority.priority && (
+                  <button
+                    type="button"
+                    onClick={() => setPriority(triage.suggestedPriority!.priority)}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15"
+                  >
+                    <Sparkles className="h-3 w-3" /> {triage.suggestedPriority.priority}
+                  </button>
+                )}
+              </div>
+              <Select value={priority} onValueChange={(value) => setPriority(value as Priority)}>
+                <SelectTrigger className="h-9 text-xs" aria-label="Priority"><SelectValue placeholder="Choose a priority" /></SelectTrigger>
+                <SelectContent>{priorities.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Building <span className="text-destructive">*</span></Label>
+              <Select value={building} onValueChange={updateBuilding}>
+                <SelectTrigger className="h-9 text-xs" aria-label="Building"><SelectValue placeholder="Choose a building" /></SelectTrigger>
+                <SelectContent>{buildings.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Room / specific location <span className="text-destructive">*</span></Label>
+              <Select value={location} onValueChange={setLocation}>
+                <SelectTrigger className="h-9 text-xs" aria-label="Room or specific location"><SelectValue placeholder="Choose a room" /></SelectTrigger>
+                <SelectContent>{locations.map((item) => <SelectItem key={item.id} value={item.room}>{item.room}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label>Building <span className="text-destructive">*</span></Label><Select value={building} onValueChange={updateBuilding}><SelectTrigger aria-label="Building"><SelectValue placeholder="Choose a building" /></SelectTrigger><SelectContent>{buildings.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Room / specific location <span className="text-destructive">*</span></Label><Select value={location} onValueChange={setLocation}><SelectTrigger aria-label="Room or specific location"><SelectValue placeholder="Choose a room" /></SelectTrigger><SelectContent>{locations.map((item) => <SelectItem key={item.id} value={item.room}>{item.room}</SelectItem>)}</SelectContent></Select></div></div>
-
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label>Priority <span className="text-destructive">*</span></Label>
-              {triage.suggestedPriority && priority !== triage.suggestedPriority.priority && (
-                <button
-                  type="button"
-                  onClick={() => setPriority(triage.suggestedPriority!.priority)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
-                >
-                  <Sparkles className="h-3 w-3" /> Use suggested: {triage.suggestedPriority.priority}
-                </button>
+          <div className="space-y-1.5">
+            <Label htmlFor="issue-image" className="text-xs">Supporting photo (optional)</Label>
+            <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-border bg-muted/20 p-3">
+              <Input id="issue-image" type="file" accept="image/*" className="h-auto flex-1 border-0 bg-transparent p-0 text-xs shadow-none file:mr-3 file:rounded-sm file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-muted" onChange={async (event) => { const file = event.target.files?.[0]; if (file) { try { setImage(await readImage(file)); } catch { toast.error("Could not load the selected image."); } } }} />
+              {image && (
+                <div className="flex items-center gap-2">
+                  <img src={image} alt="Selected issue attachment preview" className="h-12 w-12 rounded-md border border-border object-cover" />
+                  <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-destructive" onClick={() => setImage("")}>Remove</Button>
+                </div>
               )}
             </div>
-            <Select value={priority} onValueChange={(value) => setPriority(value as Priority)}><SelectTrigger aria-label="Priority"><SelectValue placeholder="Choose a priority" /></SelectTrigger><SelectContent>{priorities.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select><p className="text-xs text-muted-foreground">Choose urgent only when there is an immediate safety concern.</p>
           </div>
 
-          <div className="space-y-2"><Label htmlFor="issue-image">Upload image (optional)</Label><Input id="issue-image" type="file" accept="image/*" className="h-auto py-2 file:mr-3 file:rounded-sm file:border-0 file:bg-secondary file:px-3 file:py-1 file:text-xs file:font-medium file:text-secondary-foreground" onChange={async (event) => { const file = event.target.files?.[0]; if (file) { try { setImage(await readImage(file)); } catch { toast.error("Could not load the selected image."); } } }} />{image && <div className="mt-2 flex items-center gap-3"><img src={image} alt="Selected issue attachment preview" className="h-16 w-16 rounded-md border border-border object-cover" /><span className="text-xs text-muted-foreground">Image attached to this report</span></div>}</div>
-          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end"><Button asChild type="button" variant="outline"><Link to="/">Cancel</Link></Button><Button type="submit"><FileText /> Submit report</Button></div>
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-3.5 sm:flex-row sm:justify-end">
+            <Button asChild type="button" variant="outline" size="sm"><Link to="/">Cancel</Link></Button>
+            <Button type="submit" size="sm"><FileText className="h-3.5 w-3.5" /> Submit report</Button>
+          </div>
         </form>
       </Card>
 
       <aside className="space-y-4">
-        <Card className="rounded-lg border-border p-5 shadow-none">
+        <Card className="rounded-lg border-border p-4 shadow-none">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /><h2 className="font-semibold text-foreground">Intelligent triage support</h2></div>
+            <div className="flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-primary" /><h2 className="text-sm font-semibold text-foreground">Live Triage Support</h2></div>
             {(triage.suggestedCategory || triage.suggestedPriority) && (
-              <Button type="button" variant="outline" size="sm" onClick={applyAllSuggestions}>Apply all</Button>
+              <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={applyAllSuggestions}>Apply all</Button>
             )}
           </div>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">Deterministic keyword & hazard analysis helps classify your report accurately before submission.</p>
+          <p className="mt-1 text-[11px] leading-4 text-muted-foreground">Automatic keyword & hazard detection classifies your report before submission.</p>
 
           <div className="mt-4 space-y-3 border-t border-border pt-4">
             <div>
@@ -302,70 +341,117 @@ export function MyReportsPage() {
   }, [userReports, statusFilter, query]);
 
   return <ReporterGate title="My reports"><FacilityShell>
-    <PageHeader eyebrow="Status tracking" title="My reports" description="Track real-time status stages, SLA progress, assigned personnel, and resolution updates." action={<Button asChild><Link to="/report"><Plus /> New report</Link></Button>} />
+    <PageHeader title="My reports" description="Track real-time status stages, SLA progress, and assigned technicians." action={<Button size="sm" asChild><Link to="/report"><Plus className="h-3.5 w-3.5" /> New report</Link></Button>} />
 
-    <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <Tabs value={statusFilter} onValueChange={setStatusFilter}>
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="all">All ({userReports.length})</TabsTrigger>
-          {issueStatuses.map((status) => {
-            const count = userReports.filter((r) => r.status === status).length;
-            return <TabsTrigger key={status} value={status}>{status} ({count})</TabsTrigger>;
-          })}
-        </TabsList>
-      </Tabs>
-      <div className="relative w-full lg:max-w-xs">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search ID, title, or room" className="pl-9" aria-label="Search my reports" />
-      </div>
+    <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      {(["all", ...issueStatuses] as const).map((item) => {
+        const active = statusFilter === item;
+        const count = item === "all" ? userReports.length : userReports.filter((r) => r.status === item).length;
+        return (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setStatusFilter(item)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              active
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            }`}
+          >
+            <span>{item === "all" ? "All" : item}</span>
+            <span className={`rounded-sm px-1.5 py-0.2 text-[10px] tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+              {count}
+            </span>
+          </button>
+        );
+      })}
     </div>
 
-    {filteredReports.length === 0 ? (
-      <Card className="rounded-lg border-border p-5 shadow-none">
-        <EmptyState
-          title={userReports.length === 0 ? "No reports submitted" : "No matching reports"}
-          detail={userReports.length === 0 ? "When you report a facility issue, it will appear here." : "Try clearing your search or selecting another status tab."}
-          action={userReports.length === 0 ? <Button asChild><Link to="/report"><Plus /> Report an issue</Link></Button> : <Button variant="outline" onClick={() => { setQuery(""); setStatusFilter("all"); }}>Show all</Button>}
-        />
-      </Card>
-    ) : (
-      <div className="space-y-3">
-        {filteredReports.map((report) => {
-          const assigned = state.personnel.find((person) => person.id === report.assignedPersonnelId);
-          const sla = getSlaInfo(report);
-          return (
-            <Card key={report.id} className="rounded-lg border-border p-4 shadow-none sm:p-5">
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-medium text-muted-foreground">{report.id}</p>
-                    <StatusBadge status={report.status} />
-                    <PriorityBadge priority={report.priority} />
-                    <SlaBadge sla={sla} />
-                  </div>
-                  <h2 className="mt-2 text-base font-semibold text-foreground">{report.title}</h2>
-                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                    <LocationLabel building={report.building} location={report.location} />
-                    <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />Submitted {formatDate(report.submittedAt)}</span>
-                    <span>Assigned: {assigned?.name ?? "Awaiting assignment"}</span>
-                  </div>
-                  {report.status !== "Rejected" && (
-                    <div className="mt-3 max-w-md">
-                      <div className="mb-1 flex justify-between text-[11px] text-muted-foreground">
-                        <span>Progress stage</span>
-                        <span>{stageProgress(report.status)}%</span>
-                      </div>
-                      <Progress value={stageProgress(report.status)} className="h-1.5" aria-label={`Status progress ${stageProgress(report.status)}%`} />
-                    </div>
-                  )}
-                  {report.status === "Resolved" && report.resolution && <p className="mt-3 border-l-2 border-status-resolved px-3 text-sm text-muted-foreground">{report.resolution}</p>}
-                </div>
-                <Button asChild variant="outline"><Link to="/issues/$issueId" params={{ issueId: report.id }}>Track timeline <ArrowRight /></Link></Button>
-              </div>
-            </Card>
-          );
-        })}
+    <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative w-full sm:max-w-xs">
+        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search ID, title, or room..." className="h-8 bg-card pl-8 text-xs" aria-label="Search my reports" />
       </div>
-    )}
+      <p className="text-xs text-muted-foreground">{filteredReports.length} of {userReports.length} reports</p>
+    </div>
+
+    <Card className="overflow-hidden rounded-lg border-border shadow-none">
+      {filteredReports.length === 0 ? (
+        <div className="p-5">
+          <EmptyState
+            title={userReports.length === 0 ? "No reports submitted" : "No matching reports"}
+            detail={userReports.length === 0 ? "When you report a facility issue, it will appear here." : "Try clearing your search or selecting another status."}
+            action={userReports.length === 0 ? <Button size="sm" asChild><Link to="/report"><Plus /> Report an issue</Link></Button> : <Button size="sm" variant="outline" onClick={() => { setQuery(""); setStatusFilter("all"); }}>Show all</Button>}
+          />
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+            <thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-3.5 py-2.5 font-medium">Issue</th>
+                <th className="px-3.5 py-2.5 font-medium">Location</th>
+                <th className="px-3.5 py-2.5 font-medium">Priority</th>
+                <th className="px-3.5 py-2.5 font-medium">Status</th>
+                <th className="px-3.5 py-2.5 font-medium">Progress</th>
+                <th className="px-3.5 py-2.5 font-medium">Assignee</th>
+                <th className="px-3.5 py-2.5 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filteredReports.map((report) => {
+                const assigned = state.personnel.find((person) => person.id === report.assignedPersonnelId);
+                const pct = report.status === "Rejected" ? 0 : stageProgress(report.status);
+                return (
+                  <tr key={report.id} className="align-middle transition-colors hover:bg-muted/30">
+                    <td className="max-w-[240px] px-3.5 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <Link to="/issues/$issueId" params={{ issueId: report.id }} className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary hover:underline">
+                          {report.id}
+                        </Link>
+                        <Link to="/issues/$issueId" params={{ issueId: report.id }} className="truncate text-sm font-medium text-foreground hover:text-primary">
+                          {report.title}
+                        </Link>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">Submitted {formatDate(report.submittedAt)}</p>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <LocationLabel building={report.building} location={report.location} />
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <PriorityBadge priority={report.priority} />
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-2.5">
+                      <StatusBadge status={report.status} />
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      {report.status !== "Rejected" ? (
+                        <div className="w-24 space-y-1">
+                          <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+                            <span>Stage</span>
+                            <span className="font-medium text-foreground">{pct}%</span>
+                          </div>
+                          <Progress value={pct} className="h-1.5" aria-label={`Status progress ${pct}%`} />
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-muted-foreground">
+                      {assigned ? <span className="font-medium text-foreground">{assigned.name}</span> : <span className="italic">Awaiting</span>}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right">
+                      <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                        <Link to="/issues/$issueId" params={{ issueId: report.id }}>Track <ArrowRight className="h-3 w-3" /></Link>
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   </FacilityShell></ReporterGate>;
 }
