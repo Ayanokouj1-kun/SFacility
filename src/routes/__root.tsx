@@ -3,7 +3,9 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useNavigate,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -12,7 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { FacilityProvider } from "@/context/facilitycare-store";
+import { FacilityProvider, useFacilityCare } from "@/context/facilitycare-store";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -125,6 +127,28 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AuthGate({ children }: { children: ReactNode }) {
+  const { state, ready } = useFacilityCare();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (router) => router.location.pathname });
+
+  useEffect(() => {
+    if (ready && !state.isAuthenticated && pathname !== "/login") {
+      navigate({ to: "/login", replace: true });
+    }
+  }, [ready, state.isAuthenticated, pathname, navigate]);
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  if (!ready || !state.isAuthenticated) {
+    return null;
+  }
+
+  return <>{children}</>;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -132,8 +156,10 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={150}>
         <FacilityProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          <AuthGate>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </AuthGate>
           <Toaster />
         </FacilityProvider>
       </TooltipProvider>

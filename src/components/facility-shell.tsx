@@ -174,7 +174,7 @@ export function RoleGuard({ allowed, children }: { allowed: Role[]; children: Re
 }
 
 export function FacilityShell({ children }: { children: ReactNode }) {
-  const { state, theme, toggleTheme, logout } = useFacilityCare();
+  const { state, ready, theme, toggleTheme, logout } = useFacilityCare();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (router) => router.location.pathname });
   const collapsed = true;
@@ -182,12 +182,12 @@ export function FacilityShell({ children }: { children: ReactNode }) {
   const [globalQuery, setGlobalQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
 
-  // If user is logged out and not already on /login, redirect or show an authentication banner
+  // If user is logged out and not already on /login, redirect to login once storage hydration completes
   useEffect(() => {
-    if (!state.isAuthenticated && pathname !== "/login") {
-      navigate({ to: "/login" });
+    if (ready && !state.isAuthenticated && pathname !== "/login") {
+      navigate({ to: "/login", replace: true });
     }
-  }, [state.isAuthenticated, pathname, navigate]);
+  }, [ready, state.isAuthenticated, pathname, navigate]);
 
   const user = currentUser(state);
   const unread = state.notifications.filter((notification) => !notification.read).length;
