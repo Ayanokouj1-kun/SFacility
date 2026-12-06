@@ -38,7 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFacilityCare } from "@/context/facilitycare-store";
-import { currentUser, initials, type Role } from "@/lib/facilitycare";
+import { currentUser, defaultAvatarUrl, initials, type Role } from "@/lib/facilitycare";
 
 interface NavItem {
   label: string;
@@ -269,23 +269,21 @@ export function FacilityShell({ children }: { children: ReactNode }) {
   const navContent = (
     <>
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-sidebar-border px-4">
-        <Link
-          to="/"
-          onClick={() => setMobileOpen(false)}
-          className={`flex min-w-0 items-center group ${collapsed && !mobileOpen ? "mx-auto justify-center" : ""}`}
+        <div
+          className={`flex min-w-0 items-center ${collapsed && !mobileOpen ? "mx-auto justify-center" : ""}`}
         >
           {collapsed && !mobileOpen ? (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-background/80 p-0.5 border border-border/60 shadow-2xs overflow-hidden transition-transform group-hover:scale-105">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden">
               <img src="/favico.png" alt="SmartFacility" className="h-full w-full object-contain" />
             </span>
           ) : (
             <img
               src="/header.png"
               alt="SmartFacility"
-              className="h-9 w-auto max-w-[165px] object-contain transition-transform group-hover:scale-[1.02]"
+              className="h-9 w-auto max-w-[165px] object-contain"
             />
           )}
-        </Link>
+        </div>
         {mobileOpen && (
           <Button
             className="ml-auto"
@@ -311,60 +309,6 @@ export function FacilityShell({ children }: { children: ReactNode }) {
               <div className="space-y-1">{section.items.map((item) => renderNavLink(item))}</div>
             </div>
           ))}
-
-          <div>
-            {(!collapsed || mobileOpen) && (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Alerts
-              </p>
-            )}
-            {collapsed && !mobileOpen ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Link
-                    to="/notifications"
-                    onClick={() => setMobileOpen(false)}
-                    className={`relative flex min-h-9 items-center justify-center rounded-md text-sm transition-colors ${
-                      pathname === "/notifications"
-                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                        : "text-sidebar-foreground/75 hover:bg-muted/70 hover:text-sidebar-foreground"
-                    }`}
-                  >
-                    <Bell className="h-[18px] w-[18px] shrink-0" />
-                    {unread > 0 && (
-                      <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-primary" />
-                    )}
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  Notifications{unread > 0 ? ` (${unread})` : ""}
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <Link
-                to="/notifications"
-                onClick={() => setMobileOpen(false)}
-                className={`relative flex min-h-9 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                  pathname === "/notifications"
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/75 hover:bg-muted/70 hover:text-sidebar-foreground"
-                }`}
-              >
-                {pathname === "/notifications" && (
-                  <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-primary" />
-                )}
-                <Bell
-                  className={`h-[18px] w-[18px] shrink-0 ${pathname === "/notifications" ? "text-primary" : ""}`}
-                />
-                <span className="flex-1 truncate">Notifications</span>
-                {unread > 0 && (
-                  <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
-                    {unread}
-                  </span>
-                )}
-              </Link>
-            )}
-          </div>
         </nav>
       </div>
     </>
@@ -396,7 +340,7 @@ export function FacilityShell({ children }: { children: ReactNode }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur sm:px-6">
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
               <Button
                 className="md:hidden"
@@ -407,23 +351,19 @@ export function FacilityShell({ children }: { children: ReactNode }) {
               >
                 <Menu />
               </Button>
-              <Link
-                to="/"
-                aria-label="SmartFacility Dashboard"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background/80 p-1 transition-transform hover:scale-105 md:hidden"
-              >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center md:hidden">
                 <img
                   src="/favico.png"
                   alt="SmartFacility"
                   className="h-full w-full object-contain"
                 />
-              </Link>
+              </div>
               <nav aria-label="Breadcrumb" className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Link to="/" className="hidden items-center gap-1.5 hover:text-foreground sm:inline-flex">
+                  <span className="hidden items-center gap-1.5 sm:inline-flex">
                     <img src="/favico.png" alt="" className="h-4 w-4 object-contain" />
                     <span>SmartFacility</span>
-                  </Link>
+                  </span>
                   <span className="hidden sm:inline">/</span>
                   <span className="truncate font-semibold text-foreground sm:text-sm">
                     {heading}
@@ -497,12 +437,14 @@ export function FacilityShell({ children }: { children: ReactNode }) {
                 <TooltipTrigger asChild>
                   <Link
                     to="/notifications"
-                    className="relative flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
                   >
                     <Bell className="h-[18px] w-[18px]" />
                     {unread > 0 && (
-                      <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-card" />
+                      <span className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none tabular-nums text-destructive-foreground ring-2 ring-card">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
                     )}
                   </Link>
                 </TooltipTrigger>
@@ -519,13 +461,17 @@ export function FacilityShell({ children }: { children: ReactNode }) {
                     aria-label="User profile menu"
                   >
                     <Avatar className="h-7 w-7">
-                      {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover" />}
+                      <AvatarImage
+                        src={user.avatarUrl || defaultAvatarUrl(user.username ?? user.name)}
+                        alt={user.name}
+                        className="object-cover"
+                      />
                       <AvatarFallback className="bg-primary text-[11px] font-semibold text-primary-foreground">
                         {initials(user.name)}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="hidden min-w-0 sm:block">
-                      <p className="max-w-32 truncate text-xs font-medium text-foreground">
+                    <div className="hidden max-w-[148px] min-w-0 sm:block">
+                      <p className="truncate text-xs font-medium text-foreground">
                         {user.name}
                       </p>
                       <p className="truncate text-[10px] text-muted-foreground">
@@ -535,19 +481,29 @@ export function FacilityShell({ children }: { children: ReactNode }) {
                     <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuLabel>
-                    <div className="flex items-center gap-3">
+                <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1.5rem)] rounded-xl">
+                  <DropdownMenuLabel className="p-3">
+                    <div className="flex items-start gap-3">
                       <Avatar className="h-10 w-10 shrink-0">
-                        {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover" />}
+                        <AvatarImage
+                          src={user.avatarUrl || defaultAvatarUrl(user.username ?? user.name)}
+                          alt={user.name}
+                          className="object-cover"
+                        />
                         <AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">
                           {initials(user.name)}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground">{user.name}</p>
-                        <p className="text-xs font-normal text-muted-foreground">{user.email}</p>
-                        <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">{roleDisplayLabel(state.role)}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground" title={user.name}>
+                          {user.name}
+                        </p>
+                        <p className="truncate font-mono text-xs font-normal text-muted-foreground" title={user.username ?? user.id}>
+                          @{user.username ?? user.id}
+                        </p>
+                        <span className="mt-1.5 inline-flex items-center rounded-md bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground">
+                          {roleDisplayLabel(state.role)}
+                        </span>
                       </div>
                     </div>
                   </DropdownMenuLabel>
@@ -572,15 +528,13 @@ export function FacilityShell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="w-full flex-1 px-4 py-5 sm:px-6 lg:px-8">
-            <div className="mx-auto w-full max-w-[1480px]">{children}</div>
+          <main className="w-full flex-1 px-4 py-4 sm:px-5 lg:px-6">
+            <div className="mx-auto w-full max-w-[1280px]">{children}</div>
           </main>
 
-          <footer className="border-t border-border bg-card/50 px-4 py-3 text-center text-xs text-muted-foreground sm:px-6">
+          <footer className="border-t border-border bg-card/50 px-4 py-2.5 text-center text-xs text-muted-foreground sm:px-6">
             <span className="inline-flex items-center gap-1.5">
-              <Link to="/" aria-label="SmartFacility Home" className="inline-flex items-center hover:opacity-80">
-                <img src="/favico.png" alt="SmartFacility" className="h-3.5 w-3.5 object-contain" />
-              </Link>
+              <img src="/favico.png" alt="SmartFacility" className="h-3.5 w-3.5 object-contain" />
               SmartFacility · {state.settings.schoolName} ({state.settings.campus})
             </span>
           </footer>

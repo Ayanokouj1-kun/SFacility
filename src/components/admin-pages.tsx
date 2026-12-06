@@ -24,12 +24,12 @@ import {
   Wrench,
 } from "lucide-react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -51,7 +51,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useFacilityCare } from "@/context/facilitycare-store";
-import { currentUser, formatDate, getSlaInfo, initials, issueCategories, nextUserId, type Availability, type DemoUser, type FacilityState, type Personnel, type Role, type SchoolLocation } from "@/lib/facilitycare";
+import { currentUser, defaultAvatarUrl, formatDate, getSlaInfo, initials, issueCategories, nextUserId, type Availability, type DemoUser, type FacilityState, type Personnel, type Role, type SchoolLocation } from "@/lib/facilitycare";
 import { toast } from "sonner";
 
 const chartColors = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)", "var(--color-chart-5)"];
@@ -118,8 +118,9 @@ export function PersonnelPage() {
   const openEdit = (person: Personnel) => { setDraft(personnelToDraft(person)); setDialogOpen(true); };
   const saveDraft = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft.name.trim() || !draft.specialization.trim() || !draft.email.trim()) { toast.error("Name, specialization, and email are required."); return; }
+    if (!draft.name.trim() || !draft.specialization.trim()) { toast.error("Name and specialization are required."); return; }
     const nextId = draft.id || `PER-${String(state.personnel.length + 1).padStart(3, "0")}`;
+    const slug = draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "") || "tech";
     savePersonnel({
       ...draft,
       id: nextId,
@@ -127,7 +128,7 @@ export function PersonnelPage() {
       name: draft.name.trim(),
       specialization: draft.specialization.trim(),
       skills: draft.skills.split(",").map((skill) => skill.trim()).filter(Boolean),
-      email: draft.email.trim(),
+      email: draft.email.trim() || `${slug}@fs.ph`,
       phone: draft.phone.trim(),
       baseLocation: draft.baseLocation.trim() || "Main campus",
       capacity: Math.max(1, Number(draft.capacity) || 5),
@@ -162,7 +163,7 @@ export function PersonnelPage() {
       <Input className="h-9 sm:max-w-xs" placeholder="Search name, ID, specialty, or skill..." aria-label="Search personnel" value={query} onChange={(event) => setQuery(event.target.value)} />
       <p className="text-xs text-muted-foreground">{filtered.length} of {state.personnel.length} technicians</p>
     </div>
-    <Card className="overflow-hidden rounded-lg border-border shadow-none">
+    <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {filtered.length === 0 ? (
         <div className="p-5">
           <EmptyState title="No personnel found" detail="Try another search or add a team member." action={<Button size="sm" onClick={openCreate}><Plus /> Add personnel</Button>} />
@@ -255,32 +256,211 @@ export function PersonnelPage() {
         </div>
       )}
     </Card>
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[540px]"><DialogHeader><DialogTitle>{draft.id ? "Edit personnel" : "Add personnel"}</DialogTitle><DialogDescription>Maintain technician skills, availability, and contact details.</DialogDescription></DialogHeader>
-      <form id="personnel-form" className="space-y-3" onSubmit={saveDraft}>
-        <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="person-name" className="text-xs">Name</Label><Input id="person-name" className="h-8 text-xs" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-speciality" className="text-xs">Specialization</Label><Input id="person-speciality" className="h-8 text-xs" value={draft.specialization} onChange={(event) => setDraft({ ...draft, specialization: event.target.value })} placeholder="e.g. Electrician" /></div><div className="space-y-1"><Label htmlFor="person-employee" className="text-xs">Employee ID</Label><Input id="person-employee" className="h-8 font-mono text-xs" value={draft.employeeId} onChange={(event) => setDraft({ ...draft, employeeId: event.target.value })} placeholder="Generated if blank" /></div><div className="space-y-1"><Label htmlFor="person-email" className="text-xs">Email</Label><Input id="person-email" type="email" className="h-8 text-xs" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-phone" className="text-xs">Phone</Label><Input id="person-phone" className="h-8 text-xs" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-location" className="text-xs">Base location</Label><Input id="person-location" className="h-8 text-xs" value={draft.baseLocation} onChange={(event) => setDraft({ ...draft, baseLocation: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-skills" className="text-xs">Skills (comma separated)</Label><Input id="person-skills" className="h-8 text-xs" value={draft.skills} onChange={(event) => setDraft({ ...draft, skills: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="person-capacity" className="text-xs">Task capacity</Label><Input id="person-capacity" type="number" min="1" max="20" className="h-8 text-xs" value={draft.capacity} onChange={(event) => setDraft({ ...draft, capacity: event.target.value })} /></div></div>
-        <div className="space-y-1"><Label className="text-xs">Availability</Label><Select value={draft.availability} onValueChange={(value) => setDraft({ ...draft, availability: value as Availability })}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent>{["Available", "Busy", "Unavailable"].map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent></Select></div>
-      </form><DialogFooter><Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" size="sm" form="personnel-form">Save personnel</Button></DialogFooter>
-    </DialogContent></Dialog>
+    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <DialogContent className="gap-3 p-4 sm:max-w-[540px]">
+        <DialogHeader className="space-y-0.5">
+          <DialogTitle className="text-base">{draft.id ? "Edit personnel" : "Add personnel"}</DialogTitle>
+          <DialogDescription className="text-xs">Maintain technician skills, availability, and contact details.</DialogDescription>
+        </DialogHeader>
+        <form id="personnel-form" className="space-y-2.5" onSubmit={saveDraft}>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="person-name" className="text-xs">Name</Label>
+              <Input id="person-name" className="h-8 text-xs" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="person-speciality" className="text-xs">Specialization</Label>
+              <Input id="person-speciality" className="h-8 text-xs" value={draft.specialization} onChange={(event) => setDraft({ ...draft, specialization: event.target.value })} placeholder="e.g. Electrician" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="person-employee" className="text-xs">Employee ID</Label>
+              <Input id="person-employee" className="h-8 font-mono text-xs" value={draft.employeeId} onChange={(event) => setDraft({ ...draft, employeeId: event.target.value })} placeholder="Generated if blank" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="person-phone" className="text-xs">Phone</Label>
+              <Input id="person-phone" className="h-8 text-xs" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="person-location" className="text-xs">Base location</Label>
+              <Input id="person-location" className="h-8 text-xs" value={draft.baseLocation} onChange={(event) => setDraft({ ...draft, baseLocation: event.target.value })} />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="person-skills" className="text-xs">Skills (comma separated)</Label>
+              <Input id="person-skills" className="h-8 text-xs" value={draft.skills} onChange={(event) => setDraft({ ...draft, skills: event.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="person-capacity" className="text-xs">Task capacity</Label>
+              <Input id="person-capacity" type="number" min="1" max="20" className="h-8 text-xs" value={draft.capacity} onChange={(event) => setDraft({ ...draft, capacity: event.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Availability</Label>
+              <Select value={draft.availability} onValueChange={(value) => setDraft({ ...draft, availability: value as Availability })}>
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>{["Available", "Busy", "Unavailable"].map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" size="sm" form="personnel-form">Save personnel</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </FacilityShell></SysAdminGate>;
 }
 
 export function PersonnelProfilePage({ personId }: { personId: string }) {
   const { state } = useFacilityCare();
   const person = state.personnel.find((item) => item.id === personId);
-  if (!person) return <FacilityShell><PageHeader title="Personnel profile" /><EmptyState title="Person not found" detail="This team member is no longer in the active personnel roster." action={<Button asChild variant="outline"><Link to="/personnel"><ArrowLeft /> Back to personnel</Link></Button>} /></FacilityShell>;
+  const backTo = "/personnel";
+  const backLabel = "Back to personnel";
+
+  if (!person) {
+    return (
+      <FacilityShell>
+        <PageHeader title="Personnel profile" />
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <EmptyState
+            title="Person not found"
+            detail="This team member is no longer in the active personnel roster."
+            action={
+              <Button asChild variant="outline" size="sm">
+                <Link to={backTo}>
+                  <ArrowLeft /> {backLabel}
+                </Link>
+              </Button>
+            }
+          />
+        </Card>
+      </FacilityShell>
+    );
+  }
+
   const reports = state.reports.filter((report) => report.assignedPersonnelId === person.id);
   const active = reports.filter((report) => report.status !== "Resolved" && report.status !== "Rejected");
   const completed = reports.filter((report) => report.status === "Resolved");
-  return <FacilityShell>
-    <div className="mb-5"><Button asChild variant="ghost" size="sm"><Link to="/personnel"><ArrowLeft /> Back to personnel</Link></Button></div>
-    <PageHeader eyebrow={person.employeeId} title={person.name} description={`${person.specialization} · ${person.baseLocation}`} action={<span className={`rounded-md px-3 py-2 text-xs font-medium ${person.availability === "Available" ? "bg-status-resolved text-status-resolved-foreground" : person.availability === "Busy" ? "bg-status-pending text-status-pending-foreground" : "bg-muted text-muted-foreground"}`}>{person.availability}</span>} />
-    <div className="grid gap-4 sm:grid-cols-3"><MetricCard label="Active tasks" value={active.length} icon={Wrench} tone="violet" /><MetricCard label="Completed tasks" value={completed.length} icon={Check} tone="green" /><MetricCard label="Current workload" value={`${active.length} / ${person.capacity}`} icon={Clock3} /></div>
-    <div className="mt-6 grid gap-5 xl:grid-cols-[0.8fr_1.4fr]">
-      <Card className="rounded-lg border-border p-5 shadow-none"><div className="flex items-center gap-3"><PersonAvatar name={person.name} /><div><p className="font-semibold text-foreground">{person.name}</p><p className="text-xs text-muted-foreground">{person.specialization}</p></div></div><div className="mt-5 space-y-3 border-t border-border pt-4 text-sm"><p><span className="text-muted-foreground">Email</span><br /><a className="font-medium text-primary" href={`mailto:${person.email}`}>{person.email}</a></p><p><span className="text-muted-foreground">Phone</span><br /><a className="font-medium text-primary" href={`tel:${person.phone.replaceAll(" ", "")}`}>{person.phone}</a></p><p><span className="text-muted-foreground">Base location</span><br /><span className="font-medium text-foreground">{person.baseLocation}</span></p><div><p className="mb-2 text-muted-foreground">Skills</p><div className="flex flex-wrap gap-1.5">{person.skills.map((skill) => <span key={skill} className="rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground">{skill}</span>)}</div></div></div></Card>
-      <div className="space-y-5"><section><SectionHeading title="Active tasks" detail="Work currently assigned to this person" /><Card className="rounded-lg border-border px-4 shadow-none">{active.length ? <div className="divide-y divide-border">{active.map((report) => <div key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><Link to="/issues/$issueId" params={{ issueId: report.id }} className="font-medium text-foreground hover:text-primary">{report.title}</Link><p className="mt-1 text-xs text-muted-foreground">{report.id} · {report.building}, {report.location}</p></div><StatusBadge status={report.status} /></div>)}</div> : <EmptyState title="No active tasks" detail="New assignments for this person will appear here." />}</Card></section>
-      <section><SectionHeading title="Assignment history" detail="Recently completed issues" /><Card className="rounded-lg border-border px-4 shadow-none">{completed.length ? <div className="divide-y divide-border">{completed.map((report) => <div key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><Link to="/issues/$issueId" params={{ issueId: report.id }} className="font-medium text-foreground hover:text-primary">{report.title}</Link><p className="mt-1 text-xs text-muted-foreground">{report.id} · Completed {report.resolvedAt ? formatDate(report.resolvedAt) : "—"}</p></div><StatusBadge status={report.status} /></div>)}</div> : <EmptyState title="No completed tasks yet" detail="Resolved assignments will be listed here." />}</Card></section></div>
-    </div>
-  </FacilityShell>;
+
+  return (
+    <FacilityShell>
+      <div className="mb-2.5">
+        <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+          <Link to={backTo}>
+            <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
+          </Link>
+        </Button>
+      </div>
+      <PageHeader
+        title={person.name}
+        description={`${person.employeeId} · ${person.specialization} · ${person.baseLocation}`}
+        action={
+          <span
+            className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+              person.availability === "Available"
+                ? "bg-status-resolved text-status-resolved-foreground"
+                : person.availability === "Busy"
+                  ? "bg-status-pending text-status-pending-foreground"
+                  : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {person.availability}
+          </span>
+        }
+      />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <MetricCard label="Active tasks" value={active.length} icon={Wrench} tone="violet" />
+        <MetricCard label="Completed tasks" value={completed.length} icon={Check} tone="green" />
+        <MetricCard label="Current workload" value={`${active.length} / ${person.capacity}`} icon={Clock3} />
+      </div>
+      <div className="mt-3.5 grid gap-3.5 xl:grid-cols-[300px_1fr]">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-3">
+            <PersonAvatar name={person.name} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">{person.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{person.specialization}</p>
+            </div>
+          </div>
+          <dl className="mt-3.5 space-y-2.5 border-t border-border pt-3 text-xs">
+            {person.phone && (
+              <div>
+                <dt className="text-[11px] text-muted-foreground">Phone</dt>
+                <dd className="mt-0.5">
+                  <a className="font-medium text-primary hover:underline" href={`tel:${person.phone.replaceAll(" ", "")}`}>
+                    {person.phone}
+                  </a>
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-[11px] text-muted-foreground">Base location</dt>
+              <dd className="mt-0.5 font-medium text-foreground">{person.baseLocation}</dd>
+            </div>
+            <div>
+              <dt className="mb-1.5 text-[11px] text-muted-foreground">Skills</dt>
+              <dd className="flex flex-wrap gap-1">
+                {person.skills.map((skill) => (
+                  <span key={skill} className="rounded-sm bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                    {skill}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+        <div className="space-y-3.5">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading title="Active tasks" detail="Work currently assigned to this technician" />
+            {active.length ? (
+              <div className="divide-y divide-border">
+                {active.map((report) => (
+                  <div key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <Link to="/issues/$issueId" params={{ issueId: report.id }} className="text-xs font-medium text-foreground hover:text-primary sm:text-sm">
+                        {report.title}
+                      </Link>
+                      <p className="text-[11px] text-muted-foreground">
+                        {report.id} · {report.building}, {report.location}
+                      </p>
+                    </div>
+                    <StatusBadge status={report.status} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2.5 text-xs text-muted-foreground">
+                No active tasks assigned. New assignments will appear here.
+              </p>
+            )}
+          </Card>
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading title="Assignment history" detail="Recently completed issues" />
+            {completed.length ? (
+              <div className="divide-y divide-border">
+                {completed.map((report) => (
+                  <div key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <Link to="/issues/$issueId" params={{ issueId: report.id }} className="text-xs font-medium text-foreground hover:text-primary sm:text-sm">
+                        {report.title}
+                      </Link>
+                      <p className="text-[11px] text-muted-foreground">
+                        {report.id} · Completed {report.resolvedAt ? formatDate(report.resolvedAt) : "—"}
+                      </p>
+                    </div>
+                    <StatusBadge status={report.status} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2.5 text-xs text-muted-foreground">
+                No completed tasks yet. Resolved assignments will be listed here.
+              </p>
+            )}
+          </Card>
+        </div>
+      </div>
+    </FacilityShell>
+  );
 }
 
 interface LocationDraft { id: string; building: string; floor: string; room: string; }
@@ -304,7 +484,7 @@ export function LocationsPage() {
   return <SysAdminGate title="Building and location management"><FacilityShell>
     <PageHeader eyebrow="Campus directory" title="Buildings & locations" description="Maintain the buildings, floors, and rooms available when a report is submitted." action={<Button size="sm" onClick={openNew}><Plus /> Add location</Button>} />
     <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"><Input className="h-9 sm:max-w-xs" placeholder="Search building or room" aria-label="Search locations" value={search} onChange={(event) => setSearch(event.target.value)} /><p className="text-xs text-muted-foreground">{filtered.length} of {state.locations.length} locations</p></div>
-    <Card className="overflow-hidden rounded-lg border-border shadow-none">{filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-3.5 py-2.5 font-medium">Building</th><th className="px-3.5 py-2.5 font-medium">Floor</th><th className="px-3.5 py-2.5 font-medium">Room / area</th><th className="px-3.5 py-2.5 font-medium">Label</th><th className="px-3.5 py-2.5 text-right font-medium">Actions</th></tr></thead><tbody className="divide-y divide-border">{filtered.map((location) => <tr key={location.id} className="transition-colors hover:bg-muted/30"><td className="px-3.5 py-2.5 font-medium text-foreground">{location.building}</td><td className="px-3.5 py-2.5 text-muted-foreground">{location.floor}</td><td className="px-3.5 py-2.5 text-muted-foreground">{location.room}</td><td className="px-3.5 py-2.5 text-muted-foreground">{location.label}</td><td className="px-3.5 py-2.5 text-right"><div className="inline-flex gap-1"><Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Edit ${location.label}`} onClick={() => edit(location)}><Edit3 className="h-3.5 w-3.5" /></Button><AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" aria-label={`Delete ${location.label}`}><Trash2 className="h-3.5 w-3.5" /></Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete this location?</AlertDialogTitle><AlertDialogDescription>{location.label} will be removed from the demo location list.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteLocation(location.id)}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></div></td></tr>)}</tbody></table></div> : <EmptyState title="No locations found" detail="Add a campus location or change your search." action={<Button size="sm" onClick={openNew}><Plus /> Add location</Button>} />}</Card>
+    <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">{filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-3.5 py-2.5 font-medium">Building</th><th className="px-3.5 py-2.5 font-medium">Floor</th><th className="px-3.5 py-2.5 font-medium">Room / area</th><th className="px-3.5 py-2.5 font-medium">Label</th><th className="px-3.5 py-2.5 text-right font-medium">Actions</th></tr></thead><tbody className="divide-y divide-border">{filtered.map((location) => <tr key={location.id} className="transition-colors hover:bg-muted/30"><td className="px-3.5 py-2.5 font-medium text-foreground">{location.building}</td><td className="px-3.5 py-2.5 text-muted-foreground">{location.floor}</td><td className="px-3.5 py-2.5 text-muted-foreground">{location.room}</td><td className="px-3.5 py-2.5 text-muted-foreground">{location.label}</td><td className="px-3.5 py-2.5 text-right"><div className="inline-flex gap-1"><Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Edit ${location.label}`} onClick={() => edit(location)}><Edit3 className="h-3.5 w-3.5" /></Button><AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" aria-label={`Delete ${location.label}`}><Trash2 className="h-3.5 w-3.5" /></Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete this location?</AlertDialogTitle><AlertDialogDescription>{location.label} will be removed from the demo location list.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteLocation(location.id)}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></div></td></tr>)}</tbody></table></div> : <EmptyState title="No locations found" detail="Add a campus location or change your search." action={<Button size="sm" onClick={openNew}><Plus /> Add location</Button>} />}</Card>
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent className="sm:max-w-[440px]"><DialogHeader><DialogTitle>{draft.id ? "Edit location" : "Add location"}</DialogTitle><DialogDescription>Building and room labels help staff find the reported issue.</DialogDescription></DialogHeader><form id="location-form" className="space-y-3" onSubmit={save}><div className="space-y-1"><Label htmlFor="location-building" className="text-xs">Building</Label><Input id="location-building" className="h-8 text-xs" value={draft.building} onChange={(event) => setDraft({ ...draft, building: event.target.value })} /></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="location-floor" className="text-xs">Floor</Label><Input id="location-floor" className="h-8 text-xs" value={draft.floor} onChange={(event) => setDraft({ ...draft, floor: event.target.value })} /></div><div className="space-y-1"><Label htmlFor="location-room" className="text-xs">Room / area</Label><Input id="location-room" className="h-8 text-xs" value={draft.room} onChange={(event) => setDraft({ ...draft, room: event.target.value })} /></div></div></form><DialogFooter><Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button><Button type="submit" size="sm" form="location-form">Save location</Button></DialogFooter></DialogContent></Dialog>
   </FacilityShell></SysAdminGate>;
 }
@@ -312,10 +492,11 @@ export function LocationsPage() {
 const chartTooltipStyle = {
   backgroundColor: "var(--color-popover)",
   borderColor: "var(--color-border)",
-  borderRadius: "0.5rem",
+  borderRadius: "0.75rem",
+  padding: "8px 12px",
   fontSize: "12px",
   color: "var(--color-popover-foreground)",
-  boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)",
+  boxShadow: "0 10px 25px -5px rgb(15 23 42 / 0.12), 0 4px 10px -4px rgb(15 23 42 / 0.06)",
 };
 
 export function AnalyticsPage() {
@@ -443,7 +624,12 @@ export function AnalyticsPage() {
     const maxTotal = Math.max(1, ...rows.map((r) => r.total));
     return rows
       .sort((a, b) => b.completed - a.completed || b.total - a.total)
-      .map((r) => ({ ...r, barPercent: Math.round((r.total / maxTotal) * 100) }));
+      .map((r) => ({
+        ...r,
+        barPercent: Math.round((r.total / maxTotal) * 100),
+        completedPercent: Math.round((r.completed / maxTotal) * 100),
+        activePercent: Math.round((r.active / maxTotal) * 100),
+      }));
   }, [state.personnel, reports]);
 
   const exportCsv = () => {
@@ -534,14 +720,24 @@ export function AnalyticsPage() {
           />
         </div>
 
-        <div className="mt-4 grid gap-4 xl:grid-cols-2">
-          <Card className="rounded-lg border-border p-4 shadow-none">
-            <SectionHeading title="Reports by category" detail="Active breakdown by facility issue type" />
+        <div className="mt-4 grid gap-3.5 xl:grid-cols-2">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading
+              title="Reports by category"
+              detail="Active breakdown by facility issue type"
+              action={
+                categoryData[0] ? (
+                  <span className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                    Top: {categoryData[0].name}
+                  </span>
+                ) : undefined
+              }
+            />
             {categoryData.length ? (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={categoryData} margin={{ left: -18, right: 10, top: 8, bottom: 10 }}>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--color-border)" />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--color-border)" strokeOpacity={0.65} />
                     <XAxis
                       dataKey="name"
                       tickLine={false}
@@ -558,8 +754,14 @@ export function AnalyticsPage() {
                       axisLine={false}
                       tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                     />
-                    <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--color-muted)", opacity: 0.35 }} />
-                    <Bar dataKey="reports" name="Reports" radius={[4, 4, 0, 0]} maxBarSize={36}>
+                    <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--color-muted)", opacity: 0.25 }} />
+                    <Bar
+                      dataKey="reports"
+                      name="Reports"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={34}
+                      background={{ fill: "var(--color-muted)", radius: 6, opacity: 0.45 }}
+                    >
                       {categoryData.map((entry, index) => (
                         <Cell key={entry.name} fill={chartColors[index % chartColors.length]} />
                       ))}
@@ -572,12 +774,37 @@ export function AnalyticsPage() {
             )}
           </Card>
 
-          <Card className="rounded-lg border-border p-4 shadow-none">
-            <SectionHeading title="Monthly report trends" detail="Submitted vs. resolved requests · last 6 months" />
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading
+              title="Monthly report trends"
+              detail="Submitted vs. resolved requests · last 6 months"
+              action={
+                <div className="flex items-center gap-3 text-[11px] font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: chartColors[0] }} />
+                    Submitted
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: chartColors[1] }} />
+                    Resolved
+                  </span>
+                </div>
+              }
+            />
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={monthlyData} margin={{ left: -18, right: 12, top: 8, bottom: 0 }}>
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--color-border)" />
+                <AreaChart data={monthlyData} margin={{ left: -18, right: 12, top: 8, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="submittedAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={chartColors[0]} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={chartColors[0]} stopOpacity={0.0} />
+                    </linearGradient>
+                    <linearGradient id="resolvedAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={chartColors[1]} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={chartColors[1]} stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--color-border)" strokeOpacity={0.65} />
                   <XAxis
                     dataKey="month"
                     tickLine={false}
@@ -591,45 +818,49 @@ export function AnalyticsPage() {
                     tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
                   />
                   <Tooltip contentStyle={chartTooltipStyle} />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="submitted"
                     name="Submitted"
                     stroke={chartColors[0]}
                     strokeWidth={2.5}
-                    dot={{ r: 3.5 }}
-                    activeDot={{ r: 5 }}
+                    fill="url(#submittedAreaGrad)"
+                    dot={{ r: 3, strokeWidth: 2, fill: "var(--color-card)" }}
+                    activeDot={{ r: 5, strokeWidth: 0 }}
                   />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="resolved"
                     name="Resolved"
-                    stroke={chartColors[2]}
+                    stroke={chartColors[1]}
                     strokeWidth={2.5}
-                    dot={{ r: 3.5 }}
-                    activeDot={{ r: 5 }}
+                    fill="url(#resolvedAreaGrad)"
+                    dot={{ r: 3, strokeWidth: 2, fill: "var(--color-card)" }}
+                    activeDot={{ r: 5, strokeWidth: 0 }}
                   />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           </Card>
         </div>
 
-        <div className="mt-4 grid gap-4 xl:grid-cols-2">
-          <Card className="rounded-lg border-border p-4 shadow-none">
-            <SectionHeading title="Reports by building" detail="Campus location share" />
+        <div className="mt-3.5 grid gap-3.5 xl:grid-cols-2">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading title="Reports by building" detail="Campus location distribution" />
             {buildingData.length ? (
-              <div className="grid items-center gap-4 sm:grid-cols-[200px_1fr]">
-                <div className="h-52">
+              <div className="grid items-center gap-4 sm:grid-cols-[190px_1fr]">
+                <div className="relative h-48">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={buildingData}
                         nameKey="building"
                         dataKey="count"
-                        innerRadius={52}
+                        innerRadius={56}
                         outerRadius={80}
                         paddingAngle={3}
+                        cornerRadius={5}
+                        stroke="none"
                       >
                         {buildingData.map((entry, index) => (
                           <Cell key={entry.building} fill={chartColors[index % chartColors.length]} />
@@ -638,20 +869,37 @@ export function AnalyticsPage() {
                       <Tooltip contentStyle={chartTooltipStyle} />
                     </PieChart>
                   </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-xl font-bold tabular-nums text-foreground">{reports.length}</span>
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Total
+                    </span>
+                  </div>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {buildingData.map((entry, index) => (
-                    <div key={entry.building} className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: chartColors[index % chartColors.length] }}
-                        />
-                        <span className="truncate font-medium text-foreground">{entry.building}</span>
+                    <div key={entry.building} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: chartColors[index % chartColors.length] }}
+                          />
+                          <span className="truncate font-medium text-foreground">{entry.building}</span>
+                        </div>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                          <strong className="font-semibold text-foreground">{entry.count}</strong> ({entry.percent}%)
+                        </span>
                       </div>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {entry.count} ({entry.percent}%)
-                      </span>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/70">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${entry.percent}%`,
+                            backgroundColor: chartColors[index % chartColors.length],
+                          }}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -661,23 +909,47 @@ export function AnalyticsPage() {
             )}
           </Card>
 
-          <Card className="rounded-lg border-border p-4 shadow-none">
-            <SectionHeading title="Personnel performance" detail="Resolved and active assignments by technician" />
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading
+              title="Personnel performance"
+              detail="Resolved vs. active workload by technician"
+              action={
+                <div className="flex items-center gap-3 text-[11px] font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: chartColors[1] }} />
+                    Resolved
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: chartColors[0] }} />
+                    Active
+                  </span>
+                </div>
+              }
+            />
             <div className="space-y-2.5">
               {performance.map((person) => (
                 <div key={person.id} className="flex items-center gap-3 text-xs">
+                  <PersonAvatar name={person.name} size="small" />
                   <div className="w-32 shrink-0">
                     <p className="truncate font-medium text-foreground">{person.name}</p>
                     <p className="truncate text-[11px] text-muted-foreground">{person.specialization}</p>
                   </div>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${person.barPercent}%` }}
-                    />
+                  <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-muted/70">
+                    {person.completedPercent > 0 && (
+                      <div
+                        className="h-full transition-all"
+                        style={{ width: `${person.completedPercent}%`, backgroundColor: chartColors[1] }}
+                      />
+                    )}
+                    {person.activePercent > 0 && (
+                      <div
+                        className="h-full transition-all"
+                        style={{ width: `${person.activePercent}%`, backgroundColor: chartColors[0] }}
+                      />
+                    )}
                   </div>
                   <span className="w-24 shrink-0 text-right tabular-nums text-muted-foreground">
-                    <strong className="font-semibold text-foreground">{person.completed}</strong> done · {person.active} active
+                    <strong className="font-semibold text-foreground">{person.completed}</strong> done · {person.active} act
                   </span>
                 </div>
               ))}
@@ -760,12 +1032,14 @@ export function UsersPage() {
     event.preventDefault();
     const existing = state.users.find((user) => user.id === draft.id);
     const password = draft.password.trim() || existing?.password || "";
+    const normalizedUsername = draft.username.trim().toLowerCase();
+    const email = draft.email.trim() || `${normalizedUsername || "user"}@fs.ph`;
     const saved = saveUser({
       id: draft.id || nextUserId(state.users),
       username: draft.username.trim(),
       password,
       name: draft.name.trim(),
-      email: draft.email.trim(),
+      email,
       role: draft.role,
       active: draft.active,
       personnelId: draft.role === "maintenance" ? draft.personnelId : null,
@@ -778,7 +1052,7 @@ export function UsersPage() {
     <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
       <Input
         className="h-9 sm:max-w-xs"
-        placeholder="Search name, username, or email"
+        placeholder="Search name, username, or ID..."
         aria-label="Search user accounts"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -801,7 +1075,7 @@ export function UsersPage() {
         <p className="text-xs text-muted-foreground whitespace-nowrap">{filteredUsers.length} of {state.users.length} accounts</p>
       </div>
     </div>
-    <Card className="overflow-hidden rounded-lg border-border shadow-none">
+    <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {filteredUsers.length === 0 ? (
         <div className="p-5">
           <EmptyState title="No accounts found" detail="Adjust your search query or role filter." />
@@ -827,12 +1101,16 @@ export function UsersPage() {
                     <td className="px-3.5 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <Avatar className="h-8 w-8 shrink-0">
-                          <AvatarImage src={user.avatarUrl ?? ""} alt={user.name} className="object-cover" />
+                          <AvatarImage
+                            src={user.avatarUrl || defaultAvatarUrl(user.username ?? user.name)}
+                            alt={user.name}
+                            className="object-cover"
+                          />
                           <AvatarFallback className="bg-secondary text-[11px] font-semibold text-secondary-foreground">{initials(user.name)}</AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-                          <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
+                          <p className="truncate font-mono text-[11px] text-muted-foreground">{user.id}</p>
                         </div>
                       </div>
                     </td>
@@ -871,52 +1149,45 @@ export function UsersPage() {
       )}
     </Card>
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[540px]">
-        <DialogHeader>
-          <DialogTitle>{draft.id ? "Manage user account" : "Add user account"}</DialogTitle>
-          <DialogDescription>Configure credentials, role permissions, and profile photo.</DialogDescription>
+      <DialogContent className="gap-3 p-4 sm:max-w-[520px]">
+        <DialogHeader className="space-y-0.5">
+          <DialogTitle className="text-base">{draft.id ? "Manage user account" : "Add user account"}</DialogTitle>
+          <DialogDescription className="text-xs">Configure credentials, role permissions, and profile photo.</DialogDescription>
         </DialogHeader>
-        <form id="user-form" className="space-y-3" onSubmit={save}>
-          <div className="flex items-center gap-3.5 rounded-md border border-border bg-muted/30 p-3">
+        <form id="user-form" className="space-y-2.5" onSubmit={save}>
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-2.5">
             <div className="relative shrink-0">
-              <Avatar className="h-14 w-14 ring-2 ring-border">
-                <AvatarImage src={draft.avatarUrl ?? ""} alt={draft.name || "User"} className="object-cover" />
-                <AvatarFallback className="bg-secondary text-base font-semibold text-secondary-foreground">{initials(draft.name || "U")}</AvatarFallback>
+              <Avatar className="h-11 w-11 ring-2 ring-border">
+                <AvatarImage
+                  src={draft.avatarUrl || defaultAvatarUrl(draft.username || draft.name || "New User")}
+                  alt={draft.name || "User"}
+                  className="object-cover"
+                />
+                <AvatarFallback className="bg-secondary text-sm font-semibold text-secondary-foreground">{initials(draft.name || "U")}</AvatarFallback>
               </Avatar>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-background bg-primary text-primary-foreground shadow-xs hover:scale-105"
-                aria-label="Upload profile photo"
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-background bg-primary text-primary-foreground shadow-xs"
               >
-                <Camera className="h-3 w-3" />
-              </button>
+                <Camera className="h-2.5 w-2.5" />
+              </span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">{draft.name.trim() || "New user account"}</p>
-              <p className="text-[11px] text-muted-foreground">Profile photo · JPEG, PNG, WebP (max 2 MB)</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => fileInputRef.current?.click()}>
-                  <Upload className="h-3 w-3" /> Upload
-                </Button>
-                {draft.avatarUrl && (
-                  <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-destructive hover:text-destructive" onClick={() => setDraft((prev) => ({ ...prev, avatarUrl: null }))}>
-                    <Trash2 className="h-3 w-3" /> Remove
-                  </Button>
-                )}
-              </div>
-              <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) processAvatar(f); e.target.value = ""; }} aria-label="Upload profile photo" />
+              <p className="truncate text-xs font-semibold text-foreground">{draft.name.trim() || "New user account"}</p>
+              <p className="text-[11px] text-muted-foreground">JPEG, PNG, WebP · max 2 MB</p>
             </div>
+            <div className="flex shrink-0 items-center">
+              <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-3 w-3" /> Upload
+              </Button>
+            </div>
+            <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) processAvatar(f); e.target.value = ""; }} aria-label="Upload profile photo" />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="user-name" className="text-xs">Full name</Label>
               <Input id="user-name" className="h-8 text-xs" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="user-email" className="text-xs">Email</Label>
-              <Input id="user-email" type="email" className="h-8 text-xs" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} required />
             </div>
             <div className="space-y-1">
               <Label htmlFor="user-username" className="text-xs">Username</Label>
@@ -926,7 +1197,7 @@ export function UsersPage() {
               <Label htmlFor="user-password" className="text-xs">Password</Label>
               <Input id="user-password" type="password" className="h-8 text-xs" value={draft.password} onChange={(event) => setDraft({ ...draft, password: event.target.value })} placeholder={draft.id ? "Leave blank to keep current password" : "Account password"} autoComplete="new-password" required={!draft.id} minLength={draft.id ? undefined : 4} />
             </div>
-            <div className={`space-y-1 ${draft.role === "maintenance" ? "" : "sm:col-span-2"}`}>
+            <div className="space-y-1">
               <Label className="text-xs">Role</Label>
               <Select value={draft.role} onValueChange={(value) => setDraft({ ...draft, role: value as Role, personnelId: value === "maintenance" ? draft.personnelId : null })}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
@@ -938,7 +1209,7 @@ export function UsersPage() {
               </Select>
             </div>
             {draft.role === "maintenance" && (
-              <div className="space-y-1">
+              <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">Linked personnel</Label>
                 <Select value={draft.personnelId ?? "none"} onValueChange={(value) => {
                   const personnelId = value === "none" ? null : value;
@@ -951,9 +1222,9 @@ export function UsersPage() {
                     username: current.username.trim() || person?.email.split("@")[0] || "",
                   }));
                 }}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select team member" /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Auto-create technician profile on save" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none" disabled>Select a team member</SelectItem>
+                    <SelectItem value="none">Auto-create technician profile on save</SelectItem>
                     {state.personnel.filter((person) => person.id === draft.personnelId || !linkedPersonnelIds.has(person.id)).map((person) => (
                       <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
                     ))}
@@ -971,30 +1242,9 @@ export function UsersPage() {
             <Switch checked={draft.active} onCheckedChange={(checked) => setDraft({ ...draft, active: checked })} />
           </div>
         </form>
-        <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-          <div>
-            {draft.id && draft.id !== state.currentUserId && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => {
-                  const target = state.users.find((u) => u.id === draft.id);
-                  if (target) {
-                    setDialogOpen(false);
-                    openDeleteDialog(target);
-                  }
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Delete
-              </Button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button type="submit" size="sm" form="user-form">Save account</Button>
-          </div>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
+          <Button type="submit" size="sm" form="user-form">Save account</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1124,7 +1374,7 @@ export function SettingsPage() {
           description="Manage the school profile, issue categories, and in-app alert preferences."
         />
         <div className="grid gap-5 xl:grid-cols-2">
-          <Card className="rounded-lg border-border p-5 shadow-none">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <SectionHeading title="School information" detail="Shown to users across the workspace" />
             <div className="mb-4 flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
               <img src="/header.png" alt="SmartFacility Header" className="h-12 w-auto object-contain" />
@@ -1146,7 +1396,7 @@ export function SettingsPage() {
             </form>
           </Card>
 
-          <Card className="rounded-lg border-border p-5 shadow-none">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <SectionHeading title="Notification preferences" detail="Configure in-app alert triggers" />
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-4">
@@ -1165,7 +1415,7 @@ export function SettingsPage() {
             </div>
           </Card>
 
-          <Card className="rounded-lg border-border p-5 shadow-none xl:col-span-2">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-2">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <SectionHeading
                 title="Issue categories"
@@ -1317,7 +1567,7 @@ export function SystemLogsPage() {
             <p className="text-xs text-muted-foreground whitespace-nowrap">{filteredLogs.length} entries</p>
           </div>
         </div>
-        <Card className="overflow-hidden rounded-lg border-border shadow-none">
+        <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           {filteredLogs.length === 0 ? (
             <div className="p-5">
               <EmptyState title="No log entries found" detail="Adjust your search query or category filter." />
@@ -1366,9 +1616,80 @@ export function SystemLogsPage() {
 export function NotificationsPage() {
   const { state, markNotificationRead, markAllNotificationsRead } = useFacilityCare();
   const unread = state.notifications.filter((item) => !item.read).length;
-  const iconFor = (kind: string) => kind === "New report" ? Building2 : kind === "Assignment" ? Users : kind === "Progress" ? Wrench : kind === "Resolved" ? Check : Bell;
-  return <FacilityShell>
-    <PageHeader eyebrow="Activity center" title="Notifications" description="Recent report, assignment, and work status changes." action={unread > 0 ? <Button variant="outline" onClick={markAllNotificationsRead}><CheckCheck /> Mark all read</Button> : undefined} />
-    {state.notifications.length === 0 ? <Card className="rounded-lg border-border p-5 shadow-none"><EmptyState title="You’re all caught up" detail="New report and assignment updates will appear here." /></Card> : <Card className="rounded-lg border-border px-4 shadow-none sm:px-5"><div className="divide-y divide-border">{state.notifications.map((item) => { const Icon = iconFor(item.kind); return <div key={item.id} className={`flex items-start gap-3 py-4 ${item.read ? "" : "bg-primary/[0.025]"}`}><span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"><Icon className="h-4 w-4" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-foreground">{item.title}</p>{!item.read && <span className="h-2 w-2 rounded-full bg-primary" aria-label="Unread" />}</div><p className="mt-1 text-sm text-muted-foreground">{item.description}</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(item.at, true)}</p><div className="mt-2 flex flex-wrap gap-2">{item.reportId && <Button asChild variant="outline" size="sm"><Link to="/issues/$issueId" params={{ issueId: item.reportId }}>Open report <ArrowRight /></Link></Button>}{!item.read && <Button variant="ghost" size="sm" onClick={() => markNotificationRead(item.id)}>Mark as read</Button>}</div></div></div>; })}</div></Card>}
-  </FacilityShell>;
+  const iconFor = (kind: string) =>
+    kind === "New report" ? Building2 : kind === "Assignment" ? Users : kind === "Progress" ? Wrench : kind === "Resolved" ? Check : Bell;
+
+  return (
+    <FacilityShell>
+      <PageHeader
+        title="Notifications"
+        description="Recent report, assignment, and work status updates."
+        action={
+          unread > 0 ? (
+            <Button variant="outline" size="sm" onClick={markAllNotificationsRead}>
+              <CheckCheck className="h-3.5 w-3.5" /> Mark all read ({unread})
+            </Button>
+          ) : undefined
+        }
+      />
+      {state.notifications.length === 0 ? (
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <EmptyState title="You’re all caught up" detail="New report and assignment updates will appear here." />
+        </Card>
+      ) : (
+        <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="divide-y divide-border">
+            {state.notifications.map((item) => {
+              const Icon = iconFor(item.kind);
+              return (
+                <div
+                  key={item.id}
+                  className={`flex flex-col gap-2 px-4 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                    item.read ? "hover:bg-muted/30" : "bg-primary/[0.03] hover:bg-primary/[0.05]"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                        item.read ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {!item.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+                        <p className="truncate text-xs font-semibold text-foreground sm:text-sm">{item.title}</p>
+                        <span className="text-[11px] text-muted-foreground">· {formatDate(item.at, true)}</span>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">{item.description}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5 pl-11 sm:pl-0">
+                    {item.reportId && (
+                      <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-xs">
+                        <Link to="/issues/$issueId" params={{ issueId: item.reportId }}>
+                          Open <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </Button>
+                    )}
+                    {!item.read && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => markNotificationRead(item.id)}
+                      >
+                        Mark read
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+    </FacilityShell>
+  );
 }

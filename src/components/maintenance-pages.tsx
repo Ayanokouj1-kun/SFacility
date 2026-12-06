@@ -114,7 +114,7 @@ export function TasksPage() {
         <p className="text-xs text-muted-foreground">{filteredTasks.length} of {tasks.length} tasks</p>
       </div>
 
-      <Card className="overflow-hidden rounded-lg border-border shadow-none">
+      <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         {filteredTasks.length === 0 ? (
           <div className="p-5">
             <EmptyState

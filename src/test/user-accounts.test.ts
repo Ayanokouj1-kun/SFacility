@@ -26,7 +26,7 @@ function account(overrides: Partial<DemoUser> = {}): DemoUser {
     username: "new.user",
     password: "secret1",
     name: "New User",
-    email: "new.user@smartfacility.edu",
+    email: "new.user@fs.ph",
     role: "reporter",
     active: true,
     personnelId: null,
@@ -36,13 +36,13 @@ function account(overrides: Partial<DemoUser> = {}): DemoUser {
 
 describe("User account rules", () => {
   it("assigns the next id after the highest existing account", () => {
-    expect(nextUserId(demoUsers)).toBe("USR-013");
+    expect(nextUserId(demoUsers)).toBe("USR-018");
     expect(nextUserId([...demoUsers, account({ id: "USR-040" })])).toBe("USR-041");
   });
 
   it("rejects duplicate usernames, duplicate emails, and short passwords", () => {
     expect(accountSaveError(account({ username: "Admin" }), snapshot)).toMatch(/username/i);
-    expect(accountSaveError(account({ email: "ADMIN@smartfacility.edu" }), snapshot)).toMatch(/email/i);
+    expect(accountSaveError(account({ email: "ADMIN@fs.ph" }), snapshot)).toMatch(/email/i);
     expect(accountSaveError(account({ password: "ab" }), snapshot)).toMatch(/password/i);
   });
 
@@ -62,7 +62,7 @@ describe("User account rules", () => {
 
   it("signs in with username or email and rejects a missing or wrong password", () => {
     const byUsername = findLoginAccount(demoUsers, "SYSADMIN");
-    const byEmail = findLoginAccount(demoUsers, "admin@smartfacility.edu");
+    const byEmail = findLoginAccount(demoUsers, "admin@fs.ph");
     expect(byUsername?.id).toBe("USR-000");
     expect(byEmail?.id).toBe("USR-001");
     expect(findLoginAccount(demoUsers, "Facility Administrator")).toBeUndefined();
@@ -74,7 +74,7 @@ describe("User account rules", () => {
   it("stores usernames in lowercase and accepts student and staff accounts", () => {
     expect(normalizeAccount(account({ username: "New.User" })).username).toBe("new.user");
     expect(accountSaveError(account({ role: "student" }), snapshot)).toBeNull();
-    expect(accountSaveError(account({ role: "staff", username: "faculty.user", email: "faculty.user@smartfacility.edu" }), snapshot)).toBeNull();
+    expect(accountSaveError(account({ role: "staff", username: "faculty.user", email: "faculty.user@fs.ph" }), snapshot)).toBeNull();
   });
 
   it("keeps the signed-in role unchanged and protects open technician work", () => {
@@ -87,13 +87,13 @@ describe("User account rules", () => {
   });
 
   it("keeps edited built-in accounts and custom accounts when reloading saved state", () => {
-    const editedAdmin = { ...demoUsers[1]!, name: "Campus Admin", password: "changed-password", email: "campus.admin@smartfacility.edu" };
+    const editedAdmin = { ...demoUsers[1]!, name: "Campus Admin", password: "changed-password", email: "campus.admin@fs.ph" };
     const custom = account();
     const merged = mergeSavedUsers(demoUsers, [editedAdmin, custom]);
     expect(merged.find((user) => user.id === "USR-001")).toMatchObject({
       name: "Campus Admin",
       password: "changed-password",
-      email: "campus.admin@smartfacility.edu",
+      email: "campus.admin@fs.ph",
     });
     expect(merged.find((user) => user.id === "USR-100")?.username).toBe("new.user");
     expect(merged.find((user) => user.id === "USR-000")?.username).toBe("sysadmin");

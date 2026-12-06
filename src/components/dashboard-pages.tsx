@@ -243,8 +243,8 @@ function AdminDashboard() {
       </div>
 
       {/* Bento Grid Visualizations: A (Trends), B (Categories Donut), C (Status Bar) */}
-      <div className="mt-6 grid gap-4 xl:grid-cols-12">
-        <Card className="rounded-lg border-border p-5 shadow-xs xl:col-span-5">
+      <div className="mt-4 grid gap-3.5 xl:grid-cols-12">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-5">
           <SectionHeading title="Issue Trends" detail="Reported vs. resolved issues (6-month view)" />
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -287,7 +287,7 @@ function AdminDashboard() {
           </div>
         </Card>
 
-        <Card className="rounded-lg border-border p-5 shadow-xs xl:col-span-4">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-4">
           <SectionHeading title="Issue Categories" detail="Distribution of facility problems" />
           {categoryData.length === 0 ? (
             <EmptyState title="No category data" detail="Reports will be counted as they arrive." />
@@ -334,7 +334,7 @@ function AdminDashboard() {
           )}
         </Card>
 
-        <Card className="rounded-lg border-border p-5 shadow-xs xl:col-span-3">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-3">
           <SectionHeading title="Issue Status Overview" detail="Current workflow breakdown" />
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -365,8 +365,8 @@ function AdminDashboard() {
       </div>
 
       {/* Bento Grid Bottom Row: D (Recent Reports Table), E (Recent Activities), F (Personnel Availability) */}
-      <div className="mt-6 grid gap-4 xl:grid-cols-12">
-        <Card className="overflow-hidden rounded-lg border-border p-5 shadow-xs xl:col-span-7">
+      <div className="mt-4 grid gap-3.5 xl:grid-cols-12">
+        <Card className="overflow-hidden rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-7">
           <SectionHeading
             title="Recent Reports"
             detail="Latest facility issues submitted across campus"
@@ -429,7 +429,7 @@ function AdminDashboard() {
           )}
         </Card>
 
-        <Card className="rounded-lg border-border p-5 shadow-xs xl:col-span-5">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-5">
           <SectionHeading
             title="Personnel Availability"
             detail="Technician readiness and active workload"
@@ -467,7 +467,7 @@ function AdminDashboard() {
       </div>
 
       {/* E. Recent Activities Timeline */}
-      <Card className="mt-4 rounded-lg border-border p-5 shadow-xs">
+      <Card className="mt-4 rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <SectionHeading
           title="Recent Activities"
           detail="Submissions, personnel assignments, status transitions, and resolutions"
@@ -554,7 +554,7 @@ function ReporterDashboard() {
         <MetricCard label="In Progress" value={counts.progress} icon={Wrench} tone="violet" />
         <MetricCard label="Resolved" value={counts.resolved} icon={CheckCircle2} tone="green" />
       </div>
-      <Card className="mt-6 rounded-lg border-border p-4 shadow-xs sm:p-5">
+      <Card className="mt-6 rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-foreground">Quick Status Lookup</p>
@@ -616,7 +616,7 @@ function ReporterDashboard() {
         </Card>
       </section>
       <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <Card className="flex items-center justify-between gap-4 rounded-lg border-border p-5 shadow-xs">
+        <Card className="flex items-center justify-between gap-4 rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div>
             <p className="text-sm font-semibold text-foreground">Something needs attention?</p>
             <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
@@ -629,7 +629,7 @@ function ReporterDashboard() {
             </Link>
           </Button>
         </Card>
-        <Card className="flex items-center justify-between gap-4 rounded-lg border-border p-5 shadow-xs">
+        <Card className="flex items-center justify-between gap-4 rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div>
             <p className="text-sm font-semibold text-foreground">Stay informed</p>
             <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
@@ -779,7 +779,7 @@ function SysAdminDashboard() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Card className="rounded-lg border-border p-5 shadow-none">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <SectionHeading
             title="Recent system audit logs"
             detail="Latest authentication, report, assignment, and configuration events"
@@ -810,7 +810,7 @@ function SysAdminDashboard() {
           </div>
         </Card>
 
-        <Card className="rounded-lg border-border p-5 shadow-none">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <SectionHeading
             title="Matching algorithm configuration"
             detail="Active 5-factor weighting profile"

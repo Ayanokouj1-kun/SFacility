@@ -112,7 +112,7 @@ export function ReportFormPage() {
   };
 
   if (submitted) return <ReporterGate title="Report an issue"><FacilityShell>
-    <Card className="mx-auto max-w-2xl rounded-lg border-border p-6 shadow-none sm:p-8">
+    <Card className="mx-auto max-w-2xl rounded-lg border-border p-5 shadow-xs">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-status-resolved text-status-resolved-foreground"><Check className="h-7 w-7" /></div>
       <div className="mt-5 text-center"><p className="text-xs font-semibold uppercase tracking-widest text-primary">Report received</p><h1 className="mt-2 text-2xl font-semibold text-foreground">Your issue is in the queue</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">The school maintenance team can now review the details, run personnel matching, and track progress toward resolution.</p></div>
       <div className="mt-6 rounded-md border border-border bg-muted/30 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">Report ID</p><p className="mt-1 font-semibold text-foreground">{submitted.id}</p></div><StatusBadge status={submitted.status} /></div><p className="mt-3 text-sm font-medium text-foreground">{submitted.title}</p><p className="mt-1 text-xs text-muted-foreground">{submitted.category} · {submitted.building}, {submitted.location}</p><div className="mt-3 flex flex-wrap items-center gap-2"><PriorityBadge priority={submitted.priority} /><SlaBadge sla={getSlaInfo(submitted)} /></div><p className="mt-2 text-xs text-muted-foreground">Submitted {formatDate(submitted.submittedAt, true)}</p></div>
@@ -122,8 +122,8 @@ export function ReportFormPage() {
 
   return <ReporterGate title="Report a facility issue"><FacilityShell>
     <PageHeader title="Report a facility issue" description="Describe the problem and live triage will suggest the category, urgency, and specialist availability." />
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_340px]">
-      <Card className="rounded-lg border-border p-4 shadow-none sm:p-5">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_320px]">
+      <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-4">
         <form className="space-y-4" onSubmit={submit}>
           <div className="space-y-1.5">
             <Label htmlFor="issue-title" className="text-xs">Issue title <span className="text-destructive">*</span></Label>
@@ -301,9 +301,9 @@ export function ReportFormPage() {
           </div>
         </Card>
 
-        <Card className="rounded-lg border-border p-5 shadow-none"><div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" /><h2 className="font-semibold text-foreground">Location preview</h2></div><p className="mt-2 text-sm text-muted-foreground">{building || "Select a building"} {location ? `· ${location}` : ""}</p><div className="mt-4 flex min-h-28 items-center justify-center rounded-md border border-dashed border-border bg-muted/40">{image ? <img src={image} alt="Uploaded preview" className="max-h-36 rounded-md object-contain" /> : <div className="text-center"><ImagePlus className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-2 text-xs text-muted-foreground">Add a photo to show the issue</p></div>}</div></Card>
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"><div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" /><h2 className="font-semibold text-foreground">Location preview</h2></div><p className="mt-2 text-sm text-muted-foreground">{building || "Select a building"} {location ? `· ${location}` : ""}</p><div className="mt-4 flex min-h-28 items-center justify-center rounded-md border border-dashed border-border bg-muted/40">{image ? <img src={image} alt="Uploaded preview" className="max-h-36 rounded-md object-contain" /> : <div className="text-center"><ImagePlus className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-2 text-xs text-muted-foreground">Add a photo to show the issue</p></div>}</div></Card>
 
-        <Card className="rounded-lg border-border p-5 shadow-none"><SectionHeading title="What happens next" /><ol className="space-y-3 text-sm"><li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">1</span><span className="text-muted-foreground">Your report enters the queue with a unique tracking ID and SLA timer.</span></li><li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">2</span><span className="text-muted-foreground">The matching algorithm ranks technicians by skill, availability, workload, and proximity.</span></li><li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">3</span><span className="text-muted-foreground">Track live status steps, add feedback, or reopen if an issue persists.</span></li></ol></Card>
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"><SectionHeading title="What happens next" /><ol className="space-y-3 text-sm"><li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">1</span><span className="text-muted-foreground">Your report enters the queue with a unique tracking ID and SLA timer.</span></li><li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">2</span><span className="text-muted-foreground">The matching algorithm ranks technicians by skill, availability, workload, and proximity.</span></li><li className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">3</span><span className="text-muted-foreground">Track live status steps, add feedback, or reopen if an issue persists.</span></li></ol></Card>
       </aside>
     </div>
   </FacilityShell></ReporterGate>;
@@ -375,7 +375,7 @@ export function MyReportsPage() {
       <p className="text-xs text-muted-foreground">{filteredReports.length} of {userReports.length} reports</p>
     </div>
 
-    <Card className="overflow-hidden rounded-lg border-border shadow-none">
+    <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {filteredReports.length === 0 ? (
         <div className="p-5">
           <EmptyState

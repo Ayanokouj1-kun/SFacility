@@ -76,7 +76,7 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <Card className="rounded-lg border-border bg-card p-6 shadow-xs">
+        <Card className="rounded-2xl border-border/85 bg-card p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="sys-username" className="text-xs font-medium text-foreground">

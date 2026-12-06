@@ -142,10 +142,26 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
             ...defaults,
             ...saved,
             users,
-            reports: keepLiveSession ? current.reports : saved.reports ?? defaults.reports,
-            personnel: keepLiveSession ? current.personnel : saved.personnel ?? defaults.personnel,
-            locations: keepLiveSession ? current.locations : saved.locations ?? defaults.locations,
-            notifications: keepLiveSession ? current.notifications : saved.notifications ?? defaults.notifications,
+            reports: keepLiveSession
+              ? current.reports
+              : Array.isArray(saved.reports) && saved.reports.length > 0
+                ? saved.reports
+                : defaults.reports,
+            personnel: keepLiveSession
+              ? current.personnel
+              : Array.isArray(saved.personnel) && saved.personnel.length > 0
+                ? saved.personnel
+                : defaults.personnel,
+            locations: keepLiveSession
+              ? current.locations
+              : Array.isArray(saved.locations) && saved.locations.length > 0
+                ? saved.locations
+                : defaults.locations,
+            notifications: keepLiveSession
+              ? current.notifications
+              : Array.isArray(saved.notifications) && saved.notifications.length > 0
+                ? saved.notifications
+                : defaults.notifications,
             systemLogs: keepLiveSession
               ? current.systemLogs
               : Array.isArray(saved.systemLogs) && saved.systemLogs.length > 0
@@ -462,31 +478,58 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
     const account = normalizeAccount(draft);
     let error: string | null = null;
     setState((current) => {
-      error = accountSaveError(account, current);
+      let nextAccount = account;
+      let nextPersonnel = current.personnel;
+      if (nextAccount.role === "maintenance" && !nextAccount.personnelId && nextAccount.name && nextAccount.email) {
+        const nextNum =
+          current.personnel.reduce((max, item) => {
+            const parsed = Number.parseInt(item.id.replace(/\D+/g, ""), 10);
+            return Number.isNaN(parsed) ? max : Math.max(max, parsed);
+          }, 0) + 1;
+        const autoPersonnelId = `PER-${String(nextNum).padStart(3, "0")}`;
+        nextAccount = { ...nextAccount, personnelId: autoPersonnelId };
+        nextPersonnel = [
+          ...current.personnel,
+          {
+            id: autoPersonnelId,
+            employeeId: `FC-EMP-${String(1200 + nextNum).padStart(4, "0")}`,
+            name: nextAccount.name,
+            specialization: "General Maintenance",
+            skills: ["General Maintenance"],
+            availability: "Available",
+            email: nextAccount.email,
+            phone: "",
+            baseLocation: "Main campus",
+            capacity: 5,
+          },
+        ];
+      }
+      error = accountSaveError(nextAccount, { ...current, personnel: nextPersonnel });
       if (error) return current;
       const actor = currentUser(current);
-      const exists = current.users.some((entry) => entry.id === account.id);
-      const isSelf = current.currentUserId === account.id;
-      const reporterRole = account.role === "student" || account.role === "staff" ? account.role : null;
+      const exists = current.users.some((entry) => entry.id === nextAccount.id);
+      const isSelf = current.currentUserId === nextAccount.id;
+      const reporterRole = nextAccount.role === "student" || nextAccount.role === "staff" ? nextAccount.role : null;
       return {
         ...current,
-        role: isSelf ? account.role : current.role,
+        role: isSelf ? nextAccount.role : current.role,
+        personnel: nextPersonnel,
         users: exists
-          ? current.users.map((entry) => entry.id === account.id ? account : entry)
-          : [account, ...current.users],
+          ? current.users.map((entry) => entry.id === nextAccount.id ? nextAccount : entry)
+          : [nextAccount, ...current.users],
         reports: current.reports.map((report) => {
-          if (report.reportedById !== account.id) return report;
+          if (report.reportedById !== nextAccount.id) return report;
           const nextReporterRole = reporterRole ?? report.reporterRole;
-          if (report.reportedBy === account.name && report.reporterRole === nextReporterRole) return report;
-          return { ...report, reportedBy: account.name, reporterRole: nextReporterRole };
+          if (report.reportedBy === nextAccount.name && report.reporterRole === nextReporterRole) return report;
+          return { ...report, reportedBy: nextAccount.name, reporterRole: nextReporterRole };
         }),
         systemLogs: [
           buildLog(
             actor.name,
-            isSelf ? account.role : current.role,
+            isSelf ? nextAccount.role : current.role,
             exists ? "User Updated" : "User Created",
-            account.id,
-            `${account.name} (${account.role}, ${account.active ? "active" : "inactive"})`,
+            nextAccount.id,
+            `${nextAccount.name} (${nextAccount.role}, ${nextAccount.active ? "active" : "inactive"})`,
             "System",
           ),
           ...current.systemLogs,

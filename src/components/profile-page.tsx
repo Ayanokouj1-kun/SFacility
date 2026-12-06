@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Camera, Mail, Shield, Trash2, Upload, User } from "lucide-react";
+import { Camera, Shield, Trash2, Upload, User } from "lucide-react";
 
 import { FacilityShell } from "@/components/facility-shell";
 import { PageHeader } from "@/components/facility-ui";
@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFacilityCare } from "@/context/facilitycare-store";
-import { currentUser, initials } from "@/lib/facilitycare";
+import { currentUser, defaultAvatarUrl, initials } from "@/lib/facilitycare";
 import { roleDisplayLabel } from "@/components/facility-shell";
 import { toast } from "sonner";
 
@@ -32,7 +32,6 @@ export function MyProfilePage() {
   const [preview, setPreview] = useState<string | null>(user.avatarUrl ?? null);
   const [isDragging, setIsDragging] = useState(false);
   const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processFile = async (file: File) => {
@@ -74,11 +73,11 @@ export function MyProfilePage() {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      toast.error("Name and email are required.");
+    if (!name.trim()) {
+      toast.error("Name is required.");
       return;
     }
-    saveUser({ ...user, name: name.trim(), email: email.trim() });
+    saveUser({ ...user, name: name.trim() });
   };
 
   return (
@@ -89,60 +88,59 @@ export function MyProfilePage() {
         description="Update your profile photo, display name, and contact information."
       />
 
-      <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
-        {/* ── Avatar card ── */}
-        <Card className="rounded-lg border-border p-6 shadow-none">
-          <h2 className="mb-4 text-sm font-semibold text-foreground">Profile Photo</h2>
-
-          {/* Avatar preview */}
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative">
-              <Avatar className="h-28 w-28 ring-4 ring-border">
-                {preview && <AvatarImage src={preview} alt={user.name} className="object-cover" />}
-                <AvatarFallback className="bg-primary text-3xl font-bold text-primary-foreground">
-                  {initials(user.name)}
-                </AvatarFallback>
-              </Avatar>
-              {/* Camera badge */}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md transition-transform hover:scale-110"
-                aria-label="Change profile photo"
-              >
-                <Camera className="h-4 w-4" />
-              </button>
+      <div className="grid gap-3.5 lg:grid-cols-[280px_1fr]">
+        {/* ── Avatar Bento tile ── */}
+        <Card className="flex flex-col justify-between rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div>
+            <h2 className="mb-3 text-sm font-semibold text-foreground">Profile Photo</h2>
+            <div className="flex items-center gap-3">
+              <div className="relative shrink-0">
+                <Avatar className="h-16 w-16 ring-2 ring-border">
+                  <AvatarImage
+                    src={preview || defaultAvatarUrl(user.username ?? user.name)}
+                    alt={user.name}
+                    className="object-cover"
+                  />
+                  <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
+                    {initials(user.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm"
+                >
+                  <Camera className="h-3 w-3" />
+                </span>
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{roleDisplayLabel(state.role)}</p>
+              </div>
             </div>
 
-            <p className="text-center text-sm font-semibold text-foreground">{user.name}</p>
-            <p className="text-center text-xs text-muted-foreground">{roleDisplayLabel(state.role)}</p>
+            {/* Compact drop zone */}
+            <div
+              role="button"
+              tabIndex={0}
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click(); }}
+              className={`mt-3.5 flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed px-3 py-3 text-center transition-colors ${
+                isDragging
+                  ? "border-primary bg-primary/5"
+                  : "border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/60"
+              }`}
+            >
+              <Upload className="h-4 w-4 text-muted-foreground" />
+              <p className="text-xs font-medium text-foreground">Drop photo or click to upload</p>
+              <p className="text-[11px] text-muted-foreground">
+                JPEG, PNG, WebP, GIF · max {MAX_FILE_SIZE_MB} MB
+              </p>
+            </div>
           </div>
 
-          {/* Drop zone */}
-          <div
-            role="button"
-            tabIndex={0}
-            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click(); }}
-            className={`mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-5 text-center transition-colors ${
-              isDragging
-                ? "border-primary bg-primary/5"
-                : "border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/60"
-            }`}
-          >
-            <Upload className="h-6 w-6 text-muted-foreground" />
-            <p className="text-xs font-medium text-foreground">
-              Drag & drop or click to upload
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              JPEG, PNG, WebP, GIF · max {MAX_FILE_SIZE_MB} MB
-            </p>
-          </div>
-
-          {/* Hidden file input */}
           <input
             ref={fileInputRef}
             type="file"
@@ -152,88 +150,68 @@ export function MyProfilePage() {
             aria-label="Upload profile photo"
           />
 
-          {/* Action buttons */}
-          <div className="mt-4 flex flex-col gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full gap-2"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload className="h-4 w-4" />
-              Upload New Photo
-            </Button>
-            {preview && (
+          {preview && (
+            <div className="mt-3 flex justify-end">
               <Button
                 type="button"
                 variant="ghost"
-                className="w-full gap-2 text-destructive hover:text-destructive"
+                size="sm"
+                className="h-8 gap-1.5 px-2.5 text-xs text-destructive hover:text-destructive"
                 onClick={handleRemove}
               >
-                <Trash2 className="h-4 w-4" />
-                Remove Photo
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove photo
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </Card>
 
-        {/* ── Info card ── */}
-        <div className="space-y-5">
-          <Card className="rounded-lg border-border p-6 shadow-none">
-            <h2 className="mb-4 text-sm font-semibold text-foreground">Personal Information</h2>
-            <form className="space-y-4" onSubmit={handleSaveProfile}>
-              <div className="space-y-1.5">
+        {/* ── Info & Account Bento tiles ── */}
+        <div className="space-y-3.5">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">Personal Information</h2>
+            <form className="flex flex-col gap-2.5 sm:flex-row sm:items-end" onSubmit={handleSaveProfile}>
+              <div className="flex-1 space-y-1">
                 <Label htmlFor="profile-name" className="flex items-center gap-1.5 text-xs">
                   <User className="h-3.5 w-3.5 text-muted-foreground" /> Full name
                 </Label>
                 <Input
                   id="profile-name"
+                  className="h-8 text-xs sm:text-sm"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your full name"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-email" className="flex items-center gap-1.5 text-xs">
-                  <Mail className="h-3.5 w-3.5 text-muted-foreground" /> Email address
-                </Label>
-                <Input
-                  id="profile-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your@email.edu"
-                />
-              </div>
-              <Button type="submit" className="gap-2">
+              <Button type="submit" size="sm" className="h-8 shrink-0 px-3.5 text-xs">
                 Save changes
               </Button>
             </form>
           </Card>
 
-          <Card className="rounded-lg border-border p-6 shadow-none">
-            <h2 className="mb-4 text-sm font-semibold text-foreground">Account Details</h2>
-            <dl className="space-y-3 text-sm">
-              <div className="flex items-center gap-3">
-                <dt className="flex items-center gap-1.5 text-muted-foreground">
-                  <Shield className="h-3.5 w-3.5" /> Role
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">Account Details</h2>
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-2">
+                <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Shield className="h-3 w-3" /> Role
                 </dt>
-                <dd className="ml-auto font-medium text-foreground">{roleDisplayLabel(state.role)}</dd>
+                <dd className="mt-1 truncate text-xs font-semibold text-foreground">{roleDisplayLabel(state.role)}</dd>
               </div>
-              <div className="flex items-center gap-3">
-                <dt className="text-muted-foreground">Username</dt>
-                <dd className="ml-auto font-mono text-xs text-foreground">
+              <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-2">
+                <dt className="text-[11px] text-muted-foreground">Username</dt>
+                <dd className="mt-1 truncate font-mono text-xs font-medium text-foreground">
                   {user.username ?? user.email.split("@")[0]}
                 </dd>
               </div>
-              <div className="flex items-center gap-3">
-                <dt className="text-muted-foreground">Account ID</dt>
-                <dd className="ml-auto font-mono text-xs text-muted-foreground">{user.id}</dd>
+              <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-2">
+                <dt className="text-[11px] text-muted-foreground">Account ID</dt>
+                <dd className="mt-1 truncate font-mono text-xs text-muted-foreground">{user.id}</dd>
               </div>
-              <div className="flex items-center gap-3">
-                <dt className="text-muted-foreground">Status</dt>
-                <dd className="ml-auto">
-                  <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${
+              <div className="rounded-xl border border-border/70 bg-muted/25 px-3 py-2">
+                <dt className="text-[11px] text-muted-foreground">Status</dt>
+                <dd className="mt-1">
+                  <span className={`inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${
                     user.active
                       ? "bg-status-resolved text-status-resolved-foreground"
                       : "bg-muted text-muted-foreground"

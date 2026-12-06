@@ -6,7 +6,7 @@ import { createPageHead } from "@/lib/page-metadata";
 export const Route = createFileRoute("/users")({
   component: UsersPage,
   head: () => createPageHead(
-    "Demo user accounts",
+    "user accounts",
     "Manage the student, teacher, maintenance, and administrator accounts used in the FacilityCare demonstration.",
   ),
 });

@@ -107,7 +107,7 @@ function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-8 min-w-[125px] bg-background text-xs" aria-label={label}>
+      <SelectTrigger className="h-8 w-full sm:w-[140px] bg-background text-xs" aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
@@ -423,9 +423,9 @@ export function IssueListPage() {
       />
 
       {/* Unified filter & status bar */}
-      <div className="mb-4 rounded-lg border border-border bg-card p-3">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-xs">
+      <div className="mb-3.5 rounded-lg border border-border bg-card p-3 shadow-xs">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="relative flex-1 md:max-w-xs">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
@@ -438,7 +438,7 @@ export function IssueListPage() {
               aria-label="Search reports"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center md:ml-auto">
             <FilterSelect
               label="Priority"
               value={priority}
@@ -458,8 +458,8 @@ export function IssueListPage() {
               }}
             />
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-              <SelectTrigger className="h-8 w-36 bg-background text-xs" aria-label="Sort reports">
-                <ArrowDownUp className="mr-1 h-3 w-3" />
+              <SelectTrigger className="h-8 w-full sm:w-[140px] bg-background text-xs" aria-label="Sort reports">
+                <ArrowDownUp className="mr-1 h-3 w-3 shrink-0" />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -525,7 +525,7 @@ export function IssueListPage() {
         </div>
       </div>
 
-      <Card className="overflow-hidden rounded-lg border-border shadow-none">
+      <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         {!ready ? (
           <TableSkeleton rows={6} />
         ) : visibleReports.length === 0 ? (
@@ -819,7 +819,7 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
       />
       <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
         <div className="space-y-4">
-          <Card className="rounded-lg border-border p-4 shadow-none">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-foreground">Open Issues</h2>
               <span className="rounded-sm bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
@@ -873,7 +873,7 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
             )}
           </Card>
 
-          <Card className="rounded-lg border-border p-4 shadow-none">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
@@ -932,7 +932,7 @@ export function MatchingPage({ initialIssueId }: { initialIssueId?: string }) {
         <div className="min-w-0">
           {selected ? (
             <>
-              <Card className="rounded-lg border-border p-4 shadow-none">
+              <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1133,8 +1133,8 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
 
   return (
     <FacilityShell>
-      <div className="mb-5">
-        <Button asChild variant="ghost" size="sm">
+      <div className="mb-2.5">
+        <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
           <Link
             to={
               state.role === "maintenance"
@@ -1144,7 +1144,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                   : "/issues"
             }
           >
-            <ArrowLeft /> Back to{" "}
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to{" "}
             {state.role === "maintenance"
               ? "maintenance tracking"
               : state.role === "student" || state.role === "staff" || state.role === "reporter"
@@ -1154,9 +1154,8 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         </Button>
       </div>
       <PageHeader
-        eyebrow={`${report.id} · Submitted ${formatDate(report.submittedAt)}`}
         title={report.title}
-        description={report.description}
+        description={`${report.id} · ${report.category} · ${report.building}, ${report.location}`}
         action={
           <>
             <PriorityBadge priority={report.priority} />
@@ -1165,80 +1164,68 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           </>
         }
       />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.9fr)]">
-        <div className="space-y-5">
-          <Card className="rounded-lg border-border p-5 shadow-xs">
-            <SectionHeading title="Issue Details" detail="Complete report information, SLA window, and attachment" />
-            <div className="mb-4 rounded-md border border-border/70 bg-muted/30 p-3.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Description</p>
-              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-foreground">{report.description}</p>
+      <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1.55fr)_minmax(310px,0.9fr)]">
+        <div className="space-y-3.5">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <SectionHeading title="Issue Details" detail="Report summary, metadata, SLA window, and attachment" />
+            <div className="mb-3 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Description</p>
+              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-foreground sm:text-[13px]">{report.description}</p>
             </div>
-            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
               <div>
-                <p className="text-xs text-muted-foreground">Category</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{report.category}</p>
+                <p className="text-[11px] text-muted-foreground">Category</p>
+                <p className="mt-0.5 text-xs font-medium text-foreground">{report.category}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Priority & SLA</p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <PriorityBadge priority={report.priority} />
-                  <SlaBadge sla={sla} />
-                </div>
+                <p className="text-[11px] text-muted-foreground">Location</p>
+                <p className="mt-0.5 text-xs font-medium text-foreground">{report.building} · {report.location}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Building</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{report.building}</p>
+                <p className="text-[11px] text-muted-foreground">Reported by</p>
+                <p className="mt-0.5 text-xs font-medium text-foreground">
+                  {report.reportedBy} <span className="capitalize text-muted-foreground">({report.reporterRole})</span>
+                </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Room / specific location</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{report.location}</p>
+                <p className="text-[11px] text-muted-foreground">Assignee</p>
+                <p className="mt-0.5 text-xs font-medium text-foreground">
+                  {assigned?.name ?? "Unassigned"}
+                  {report.assignmentMeta && assigned ? ` (${report.assignmentMeta.score}%)` : ""}
+                </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Reported by</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{report.reportedBy}</p>
-                <p className="text-xs capitalize text-muted-foreground">{report.reporterRole}</p>
+                <p className="text-[11px] text-muted-foreground">Submitted</p>
+                <p className="mt-0.5 text-xs font-medium text-foreground">{formatDate(report.submittedAt, true)}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Assigned personnel</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{assigned?.name ?? "Not assigned"}</p>
-                {report.assignmentMeta && assigned && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {report.assignmentMeta.score}% match ({report.assignmentMeta.method})
-                  </p>
-                )}
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Submitted</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{formatDate(report.submittedAt, true)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Last updated</p>
-                <p className="mt-1 text-sm font-medium text-foreground">
+                <p className="text-[11px] text-muted-foreground">Last updated</p>
+                <p className="mt-0.5 text-xs font-medium text-foreground">
                   {formatDate(report.timeline[report.timeline.length - 1]?.at ?? report.submittedAt, true)}
                 </p>
               </div>
-            </div>
-            {report.status !== "Rejected" && (
-              <div className="mt-4 border-t border-border pt-4">
-                <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>SLA target window ({sla.targetHours}h)</span>
-                  <span className="font-medium text-foreground">{sla.label}</span>
+              {report.status !== "Rejected" && (
+                <div className="col-span-2">
+                  <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>SLA ({sla.targetHours}h)</span>
+                    <span className="font-medium text-foreground">{sla.label}</span>
+                  </div>
+                  <Progress value={sla.progressPercent} className="h-1.5" aria-label="SLA progress" />
                 </div>
-                <Progress value={sla.progressPercent} className="h-1.5" aria-label="SLA progress" />
-              </div>
-            )}
-            <div className="mt-5 border-t border-border pt-4">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">Attached photo</p>
+              )}
+            </div>
+            <div className="mt-3 border-t border-border/70 pt-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-[11px] font-medium text-muted-foreground">Attached photo</p>
                 {report.image && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
                     onClick={() => setLightboxPhoto(report.image)}
                   >
-                    <Maximize2 className="mr-1 h-3 w-3" /> View full size
+                    <Maximize2 className="mr-1 h-3 w-3" /> Full size
                   </Button>
                 )}
               </div>
@@ -1246,24 +1233,24 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                 <button
                   type="button"
                   onClick={() => setLightboxPhoto(report.image)}
-                  className="group relative block w-full overflow-hidden rounded-md border border-border bg-muted/20 text-left focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="group relative block w-full overflow-hidden rounded-xl border border-border bg-muted/20 text-left focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <img
                     src={report.image}
                     alt="Issue attachment"
-                    className="max-h-96 w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+                    className="max-h-60 w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
                   />
                 </button>
               ) : (
-                <div className="flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/20 px-3 py-4 text-xs text-muted-foreground">
-                  <ImageIcon className="h-4 w-4 shrink-0 opacity-70" />
+                <div className="flex items-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                  <ImageIcon className="h-3.5 w-3.5 shrink-0 opacity-70" />
                   <span>No photo attached to this report.</span>
                 </div>
               )}
             </div>
           </Card>
 
-          <Card className="rounded-lg border-border p-5 shadow-xs">
+          <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <SectionHeading title="Status Timeline" detail="Lifecycle trace from submission to resolution" />
             {report.status === "Rejected" ? (
               <div className="space-y-4">
@@ -1305,7 +1292,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                   const done = report.status === "Resolved" ? index <= 4 : index <= currentIndex;
                   const active = report.status !== "Resolved" && index === currentIndex;
                   return (
-                    <li key={step.label} className={`relative pb-6 last:pb-0 ${done ? "" : "opacity-50"}`}>
+                    <li key={step.label} className={`relative pb-3.5 last:pb-0 ${done ? "" : "opacity-50"}`}>
                       <span
                         className={`absolute -left-[2.05rem] top-0 flex h-6 w-6 items-center justify-center rounded-full border ${
                           done
@@ -1339,7 +1326,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           </Card>
 
           {report.progressNotes.length > 0 && (
-            <Card className="rounded-lg border-border p-5 shadow-xs">
+            <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <SectionHeading
                 title="Work Progress Updates"
                 detail={`${report.progressNotes.length} update${report.progressNotes.length === 1 ? "" : "s"}`}
@@ -1394,7 +1381,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
 
         <aside className="space-y-5">
           {isAdmin && (
-            <Card className="rounded-lg border-border p-5 shadow-xs">
+            <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <SectionHeading title="Personnel Matching" detail="Top recommended maintenance staff" />
               <div className="mb-4 rounded-md bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">
                 {report.category} expertise · {report.building} location · {report.priority} priority
@@ -1451,7 +1438,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           )}
 
           {canUpdateStatus && (
-            <Card className="rounded-lg border-border p-5 shadow-xs">
+            <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <SectionHeading
                 title={isAssignedPersonnel ? "Update Task" : "Manage Status"}
                 detail={
@@ -1556,7 +1543,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           )}
 
           {reporterCanRate && (
-            <Card className="rounded-lg border-border p-5 shadow-xs">
+            <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <SectionHeading title="Rate this resolution" detail="Your feedback updates technician track records." />
               {report.feedback && (
                 <div className="mb-3 rounded-md bg-status-resolved/40 px-3 py-2 text-sm text-status-resolved-foreground">
@@ -1602,28 +1589,6 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             </Card>
           )}
 
-          <Card className="rounded-lg border-border p-5 shadow-xs">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
-                <CalendarDays className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-foreground">Submitted</p>
-                <p className="text-xs text-muted-foreground">{formatDate(report.submittedAt, true)}</p>
-              </div>
-            </div>
-            <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                <MapPin className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-foreground">Campus location</p>
-                <p className="text-xs text-muted-foreground">
-                  {report.building} · {report.location}
-                </p>
-              </div>
-            </div>
-          </Card>
         </aside>
       </div>
 
@@ -1789,7 +1754,7 @@ export function IssueAssignmentsPage() {
       </div>
 
       {assignedReports.length === 0 ? (
-        <Card className="rounded-lg border-border p-5 shadow-none">
+        <Card className="rounded-2xl border-border/85 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <EmptyState
             title={query ? "No matching assignments" : "No active assignments"}
             detail={
@@ -1805,7 +1770,7 @@ export function IssueAssignmentsPage() {
           />
         </Card>
       ) : (
-        <Card className="overflow-hidden rounded-lg border-border shadow-xs">
+        <Card className="overflow-hidden rounded-2xl border-border/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] border-collapse text-left text-[13px]">
               <thead className="border-b border-border bg-muted/40 text-xs font-medium text-muted-foreground">
