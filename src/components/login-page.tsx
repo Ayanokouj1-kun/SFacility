@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFacilityCare } from "@/context/facilitycare-store";
+import { supabase } from "@/integrations/supabase/client";
 import { findLoginAccount, loginFailure } from "@/lib/facilitycare";
 import { toast } from "sonner";
 
@@ -32,7 +33,7 @@ export function LoginPage() {
     setShowPassword((prev) => !prev);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const normalized = username.trim().toLowerCase();
     if (!normalized) {
@@ -54,11 +55,18 @@ export function LoginPage() {
       return;
     }
 
-    setTimeout(() => {
-      loginAsUser(match.id);
-      setIsLoading(false);
-      navigate({ to: "/" });
-    }, 200);
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email: match.email,
+      password,
+    });
+
+    if (authError) {
+      toast.warning("Signed in with local fallback (Supabase Auth account not linked yet).");
+    }
+
+    loginAsUser(match.id);
+    setIsLoading(false);
+    navigate({ to: "/" });
   };
 
   return (

@@ -1022,3 +1022,47 @@ export function mergeSavedUsers(seedUsers: DemoUser[], savedUsers: DemoUser[] | 
     }));
   return [...mergedSeed, ...custom];
 }
+
+function activeUser(users: DemoUser[], userId: string | null | undefined): DemoUser | undefined {
+  if (!userId) return undefined;
+  return users.find((user) => user.id === userId && user.active);
+}
+
+function pickSavedList<T>(keepLive: boolean, liveList: T[] | undefined, savedList: T[] | undefined, fallback: T[]): T[] {
+  if (keepLive && liveList) return liveList;
+  return Array.isArray(savedList) && savedList.length > 0 ? savedList : fallback;
+}
+
+/** Rebuild workspace state from storage without dropping a still-valid sign-in. */
+export function restoreFacilityState(
+  saved: Partial<FacilityState> | null | undefined,
+  live: FacilityState | null,
+  markerUserId: string | null,
+): FacilityState {
+  const defaults = makeDemoState();
+  const mergedUsers = mergeSavedUsers(defaults.users, saved?.users);
+  const createdDuringLoad = (live?.users ?? []).filter(
+    (user) => !mergedUsers.some((entry) => entry.id === user.id),
+  );
+  const users = [...mergedUsers, ...createdDuringLoad];
+  const liveUser = live?.isAuthenticated ? activeUser(users, live.currentUserId) : undefined;
+  const savedUser = saved?.isAuthenticated ? activeUser(users, saved.currentUserId) : undefined;
+  const markerUser = activeUser(users, markerUserId);
+  const sessionUser = liveUser ?? savedUser ?? markerUser ?? null;
+  const keepLiveSession = Boolean(liveUser);
+
+  return {
+    ...defaults,
+    ...(saved ?? {}),
+    users,
+    reports: pickSavedList(keepLiveSession, live?.reports, saved?.reports, defaults.reports),
+    personnel: pickSavedList(keepLiveSession, live?.personnel, saved?.personnel, defaults.personnel),
+    locations: pickSavedList(keepLiveSession, live?.locations, saved?.locations, defaults.locations),
+    notifications: pickSavedList(keepLiveSession, live?.notifications, saved?.notifications, defaults.notifications),
+    systemLogs: pickSavedList(keepLiveSession, live?.systemLogs, saved?.systemLogs, defaults.systemLogs),
+    settings: { ...defaults.settings, ...(keepLiveSession ? live?.settings : saved?.settings) },
+    isAuthenticated: Boolean(sessionUser),
+    currentUserId: sessionUser?.id ?? null,
+    role: sessionUser?.role ?? defaults.role,
+  };
+}

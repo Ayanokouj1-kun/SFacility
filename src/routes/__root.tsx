@@ -127,24 +127,34 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AuthLoading() {
+  return <div className="min-h-screen bg-background" aria-busy="true" aria-live="polite" />;
+}
+
 function AuthGate({ children }: { children: ReactNode }) {
   const { state, ready } = useFacilityCare();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (router) => router.location.pathname });
 
   useEffect(() => {
-    if (ready && !state.isAuthenticated && pathname !== "/login") {
+    if (!ready) return;
+    if (state.isAuthenticated && pathname === "/login") {
+      navigate({ to: "/", replace: true });
+      return;
+    }
+    if (!state.isAuthenticated && pathname !== "/login") {
       navigate({ to: "/login", replace: true });
     }
   }, [ready, state.isAuthenticated, pathname, navigate]);
 
+  if (!ready) return <AuthLoading />;
+
   if (pathname === "/login") {
+    if (state.isAuthenticated) return <AuthLoading />;
     return <>{children}</>;
   }
 
-  if (!ready || !state.isAuthenticated) {
-    return null;
-  }
+  if (!state.isAuthenticated) return <AuthLoading />;
 
   return <>{children}</>;
 }

@@ -182,7 +182,6 @@ export function FacilityShell({ children }: { children: ReactNode }) {
   const [globalQuery, setGlobalQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
 
-  // If user is logged out and not already on /login, redirect to login once storage hydration completes
   useEffect(() => {
     if (ready && !state.isAuthenticated && pathname !== "/login") {
       navigate({ to: "/login", replace: true });
@@ -227,6 +226,10 @@ export function FacilityShell({ children }: { children: ReactNode }) {
       )
       .slice(0, 5);
   }, [globalQuery, state.reports, state.role, user.id, user.personnelId]);
+
+  if (!ready || !state.isAuthenticated) {
+    return <div className="min-h-screen bg-background" aria-busy="true" />;
+  }
 
   const renderNavLink = (item: NavItem) => {
     const active =
