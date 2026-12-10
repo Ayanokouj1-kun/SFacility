@@ -220,11 +220,12 @@ export function FacilityProvider({ children }: { children: ReactNode }) {
         (candidateUserId ? data.users.find((u) => u.id === candidateUserId && u.active) : undefined) ??
         (authUserId ? data.users.find((u) => u.email === sessionData.session?.user?.email && u.active) : undefined);
 
-      const isDbAccount = matchedUser ? supabaseUserIdsRef.current.has(matchedUser.id) : false;
-      const hasValidSession = Boolean(authUserId) || !isDbAccount;
+      // SmartFacility uses its own username/password account flow. A user profile
+      // existing in Supabase does not imply that a matching Supabase Auth user exists.
+      // Requiring a Supabase Auth session here incorrectly logs out newly created
+      // reporter accounts after the workspace refreshes.
       const isAuthenticated =
         Boolean(matchedUser) &&
-        hasValidSession &&
         (current.isAuthenticated || Boolean(markerUserId) || Boolean(authUserId));
       const nextUserId = isAuthenticated ? matchedUser!.id : null;
       const nextRole = isAuthenticated ? matchedUser!.role : current.role;
